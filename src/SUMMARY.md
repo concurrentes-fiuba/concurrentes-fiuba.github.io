@@ -6,6 +6,19 @@
 
 - [Clases](./clases.md)
 
+- [Práctica conceptual: Entrada Crítica](./practica/00-intro.md)
+  - [1. Introducción](./practica/01-introduccion.md)
+  - [2. Fork-Join](./practica/02-fork-join.md)
+  - [3. Corrección y locks](./practica/03-locks.md)
+  - [4. Sincronización](./practica/04-sincronizacion.md)
+  - [5. Redes de Petri](./practica/05-petri.md)
+  - [6. Pasaje de mensajes y actores](./practica/06-mensajes-actores.md)
+  - [7. Sockets y async](./practica/07-sockets-async.md)
+  - [8. Exclusión mutua distribuida](./practica/08-exclusion-distribuida.md)
+  - [9. Elección de líder](./practica/09-lider.md)
+  - [10. Transacciones](./practica/10-transacciones.md)
+  - [11. Ambientes distribuidos](./practica/11-ambientes.md)
+
 - [2do Cuatrimestre 2026](./2026_2C.md)
   - [Trabajo Práctico](./2026_2C_tp.md)
 
