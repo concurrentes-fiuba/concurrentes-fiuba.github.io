@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailboxes y actores</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --c: #8a5cc9; --c-soft: #ece3f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --c: #b38ee8; --c-soft: #33284a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --c: #b38ee8; --c-soft: #33284a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.pc { background: var(--c); color: #fff; border-color: var(--c); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.small { font-size: .85rem; color: var(--muted); }
+input[type=range] { width: 220px; }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+label { cursor: pointer; }
+
+/* Escenario de actores */
+#stage { position: relative; }
+#cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { #cards { grid-template-columns: 1fr; } #cards > * { grid-column: auto !important; grid-row: auto !important; } }
+.card { border-radius: 12px; padding: 12px; border: 2px solid transparent; transition: border-color .3s; }
+.card.cliente.a { background: var(--a-soft); } .card.cliente.b { background: var(--b-soft); }
+.card.cliente.a h3 { color: var(--a); } .card.cliente.b h3 { color: var(--b); }
+.card.actor { background: var(--c-soft); }
+.card.actor h3 { color: var(--c); }
+.card.blocked { border-color: var(--bad); border-style: dashed; }
+.card.working { border-color: var(--c); }
+.status { font-size: .9rem; min-height: 1.4em; margin-bottom: 8px; }
+.var { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; background: var(--code); margin-bottom: 4px; }
+.mailbox { border: 1px dashed var(--muted); border-radius: 8px; padding: 6px; min-height: 42px; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.mailbox .lbl { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.pill { font-size: .78rem; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); font-family: ui-monospace, Menlo, monospace; }
+.pill.first { border-color: var(--c); }
+.blockmsg { color: var(--bad); font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
+.msg {
+  position: absolute; transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
+  background: var(--c); color: #fff; font-size: .78rem; padding: 4px 9px; border-radius: 999px;
+  font-family: ui-monospace, Menlo, monospace; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.4);
+  transition: left .75s ease-in-out, top .75s ease-in-out;
+}
+.msg.rep { background: var(--ok); }
+.log { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.log div:last-child { color: var(--text); font-weight: 600; }
+.log div { color: var(--muted); }
+.opts { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+
+/* Pipeline */
+.pipe { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12px; align-items: center; }
+@media (max-width: 760px) { .pipe { grid-template-columns: 1fr; } }
+.node { border-radius: 10px; padding: 12px; text-align: center; background: var(--c-soft); }
+.chan { border: 2px solid var(--border); border-radius: 10px; height: 46px; position: relative; overflow: hidden; }
+.chan .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--b); transition: width .1s linear; }
+.chan .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 600; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.metric { background: var(--code); border-radius: 8px; padding: 8px 10px; }
+.metric .v { font-size: 1.25rem; font-weight: 700; }
+.metric .k { font-size: .75rem; color: var(--muted); }
+svg.chart { width: 100%; height: 160px; background: var(--code); border-radius: 8px; margin-top: 12px; }
+select { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/06-mensajes-actores.html" style="color:var(--muted)">← Volver a la guía de la clase 6</a></p>
+  <h1>Mailboxes y actores</h1>
+  <p class="sub">Práctica · Clase 6 · Entrada Crítica. Cada actor es dueño de su estado, recibe mensajes en su mailbox y los procesa <em>de a uno</em>. Mirá viajar los mensajes y decidí cuándo procesa cada actor.</p>
+
+  <div class="tabs" id="scenarioTabs"></div>
+
+  <section id="actorsView">
+    <div class="panel">
+      <p id="desc"></p>
+      <div class="row" style="justify-content: space-between">
+        <div class="goal" id="goal"></div>
+        <div class="row">
+          <label><input type="checkbox" id="auto"> Procesar automáticamente</label>
+          <button id="reset">Reiniciar</button>
+        </div>
+      </div>
+      <div class="opts" id="opts"></div>
+    </div>
+    <div id="stage">
+      <div id="cards"></div>
+    </div>
+    <div class="result" id="result"></div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Qué pasó</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <section id="pipeView" class="hidden">
+    <div class="panel">
+      <p>En el pico de la venta entran muchas ventas por segundo, pero el proveedor de mails solo deja mandar <strong>100 por segundo</strong>. Entre las dos etapas hay un canal. ¿Qué hacemos cuando el canal se llena?</p>
+      <div class="row">
+        <label>Ventas por segundo en el pico: <strong id="rateVal">500</strong></label>
+        <input type="range" id="rate" min="100" max="1000" step="50" value="500">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>Capacidad del canal:
+          <select id="cap">
+            <option value="0">0 (sincrónico)</option>
+            <option value="1000">1.000</option>
+            <option value="10000" selected>10.000</option>
+            <option value="50000">50.000</option>
+          </select>
+        </label>
+      </div>
+      <div class="opts" id="policy">
+        <label><input type="radio" name="pol" value="frenar" checked> Frenar al productor</label>
+        <label><input type="radio" name="pol" value="infinito"> Encolar sin límite</label>
+        <label><input type="radio" name="pol" value="descartar"> Descartar lo que no entra</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="pc" id="runPipe">Simular pico de 60 s</button>
+        <span class="small">La simulación dura 120 s de tiempo simulado: 60 s de pico y 60 s sin ventas nuevas.</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="pipe">
+        <div class="node"><h3>Ventas</h3><div class="small" id="pVentas">—</div></div>
+        <div>
+          <div class="chan"><div class="fill" id="pFill"></div><div class="txt" id="pChan">canal vacío</div></div>
+        </div>
+        <div class="node"><h3>Mails</h3><div class="small">100 por segundo</div></div>
+      </div>
+      <div class="metrics" id="pMetrics"></div>
+      <svg class="chart" id="pChart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
+      <p class="small" style="margin-top:6px"><span style="color:var(--b)">■</span> mensajes en el canal &nbsp; <span style="color:var(--a)">■</span> mensajes que entran al canal por segundo</p>
+      <div class="result" id="pResult"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <div id="think"></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ------------------------------------------------------------------ */
+/* Motor de actores                                                    */
+/* ------------------------------------------------------------------ */
+let sc, actors, inflight = 0, logLines = [], gen = 0, autoTimer = null, finished = false;
+window._btns = [];
+
+const nombre = id => actors[id].name;
+
+function addLog(t) { logLines.push(t); renderLog(); }
+function renderLog() {
+  $('log').innerHTML = logLines.length ? logLines.map(l => `<div>${l}</div>`).join('') : '<div>Todavía no pasó nada.</div>';
+  $('log').scrollTop = 1e9;
+}
+
+function send(from, to, msg) {
+  msg.from = from; msg.to = to;
+  inflight++;
+  const myGen = gen;
+  addLog(`${nombre(from)} → ${nombre(to)}: ${msg.label}`);
+  const stage = $('stage');
+  const st = stage.getBoundingClientRect();
+  const fr = $('card-' + from).getBoundingClientRect();
+  const tgt = ($('mb-' + to) || $('card-' + to)).getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'msg' + (msg.reply ? ' rep' : '');
+  el.textContent = msg.label;
+  el.style.left = (fr.left - st.left + fr.width / 2) + 'px';
+  el.style.top = (fr.top - st.top + fr.height / 2) + 'px';
+  stage.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.left = (tgt.left - st.left + tgt.width / 2) + 'px';
+    el.style.top = (tgt.top - st.top + tgt.height / 2) + 'px';
+  }));
+  setTimeout(() => {
+    el.remove();
+    if (myGen !== gen) return;
+    inflight--;
+    deliver(msg);
+  }, 800);
+}
+
+function deliver(msg) {
+  const a = actors[msg.to];
+  if (a.kind === 'cliente') {
+    sc.onClient(a, msg);
+  } else if (a.waiting && msg.reply && a.waiting.type === msg.type) {
+    const w = a.waiting; a.waiting = null;
+    addLog(`${a.name} recibe la respuesta que esperaba y sigue procesando.`);
+    w.cont(msg);
+  } else {
+    a.mailbox.push(msg);
+  }
+  render(); check();
+}
+
+function process(id) {
+  const a = actors[id];
+  if (a.waiting || !a.mailbox.length) return false;
+  const msg = a.mailbox.shift();
+  addLog(`${a.name} procesa ${msg.label}`);
+  a.flash = true;
+  sc.handle(a, msg);
+  render(); check();
+  return true;
+}
+
+function btn(label, cls, fn, disabled) {
+  const i = _btns.push(fn) - 1;
+  return `<button class="${cls}" ${disabled ? 'disabled' : ''} onclick="_btns[${i}]()">${label}</button>`;
+}
+
+function render() {
+  _btns = [];
+  $('cards').innerHTML = Object.values(actors).map(a => {
+    const pos = `grid-column:${a.col};grid-row:${a.row || 'auto'}`;
+    if (a.kind === 'cliente') {
+      const bs = sc.clientButtons(a).map(b => btn(b.label, a.color === 'a' ? 'pa' : 'pb', b.fn, b.disabled)).join(' ');
+      return `<div class="card cliente ${a.color}" id="card-${a.id}" style="${pos}">
+        <h3>${a.name}</h3>
+        <div class="status">${sc.clientStatus(a)}</div>
+        <div class="row">${bs}</div></div>`;
+    }
+    const vars = sc.stateRows(a).map(([k, v]) => `<div class="var"><span>${k}</span><strong>${v}</strong></div>`).join('');
+    const mb = a.mailbox.length
+      ? a.mailbox.map((m, k) => `<span class="pill ${k === 0 ? 'first' : ''}">${m.label} <span class="small">de ${nombre(m.from)}</span></span>`).join('')
+      : '<span class="small">vacía</span>';
+    const cls = a.waiting ? 'blocked' : (a.flash ? 'working' : '');
+    a.flash = false;
+    return `<div class="card actor ${cls}" id="card-${a.id}" style="${pos}">
+      <h3>Actor ${a.name}</h3>
+      ${vars}
+      <div class="mailbox" id="mb-${a.id}"><span class="lbl">mailbox</span>${mb}</div>
+      ${a.waiting ? `<div class="blockmsg">⏸ Bloqueado dentro del handler, esperando ${a.waiting.label}</div>` : ''}
+      ${btn(a.waiting ? 'No puede procesar: está bloqueado' : 'Procesar siguiente mensaje', 'pc', () => process(a.id), a.waiting || !a.mailbox.length)}
+    </div>`;
+  }).join('');
+}
+
+function check() {
+  if (finished) return;
+  const r = sc.check();
+  if (!r) return;
+  finished = true;
+  $('result').className = 'result ' + (r.malo ? 'bad' : 'ok');
+  $('result').innerHTML = r.html;
+}
+
+function mkActors(defs) {
+  actors = {};
+  defs.forEach(d => actors[d.id] = Object.assign({ mailbox: [], waiting: null }, d));
+}
+
+/* ------------------------------------------------------------------ */
+/* Escenarios                                                          */
+/* ------------------------------------------------------------------ */
+const SCENARIOS = {
+  misma: {
+    titulo: '1 · Una butaca, dos compradores',
+    desc: 'Ana y Beto quieren la butaca 12. En vez de compartir el mapa de la sala y protegerlo con un lock, la sala es un actor: Show. Los dos le mandan un mensaje.',
+    goal: 'Objetivo: intentá que los dos consigan la butaca.',
+    init() {
+      mkActors([
+        { id: 'ana', name: 'Ana', kind: 'cliente', color: 'a', col: 1, row: 1 },
+        { id: 'beto', name: 'Beto', kind: 'cliente', color: 'b', col: 1, row: 2 },
+        { id: 'show', name: 'Show', kind: 'actor', col: '2 / span 2', row: '1 / span 2', state: { b12: 'LIBRE', duenio: '—' } },
+      ]);
+    },
+    clientButtons: a => [{ label: 'Enviar Reservar(12)', disabled: a.sent, fn: () => { a.sent = true; send(a.id, 'show', { type: 'Reservar', label: 'Reservar(12)' }); render(); } }],
+    clientStatus: a => a.resp ? `Respuesta: <strong>${a.resp}</strong>` : (a.sent ? 'Esperando respuesta…' : ''),
+    stateRows: a => [['butaca 12', a.state.b12], ['dueño', a.state.duenio]],
+    handle(a, msg) {
+      const s = a.state;
+      if (s.b12 === 'LIBRE') {
+        s.b12 = 'RESERVADA'; s.duenio = nombre(msg.from);
+        send('show', msg.from, { type: 'Resp', reply: true, label: 'Reservada ✓' });
+      } else {
+        send('show', msg.from, { type: 'Resp', reply: true, label: `Rechazada: ya es de ${s.duenio}` });
+      }
+    },
+    onClient(a, msg) { a.resp = msg.label; },
+    check() {
+      if (!actors.ana.resp || !actors.beto.resp) return null;
+      return { malo: false, html: `<strong>Solo ${actors.show.state.duenio} consiguió la butaca, y no hay forma de que sea de otra manera.</strong>
+        <p style="margin:8px 0 0">Los dos mensajes pueden llegar "al mismo tiempo", pero quedan en fila en la mailbox de Show, y Show los procesa de a uno. El segundo <code>Reservar</code> ve el estado que dejó el primero. No hace falta ningún lock: nadie más que Show toca las butacas. Reiniciá y probá en otro orden: el resultado siempre es correcto.</p>` };
+    },
+    pensar: [
+      '¿Dónde está la "sección crítica" en este diseño? ¿Quién la protege?',
+      'Si el show tarda 1 ms en procesar cada mensaje, ¿cuántas reservas por segundo soporta? ¿Qué pasa en el pico de 300.000 personas?',
+      'Compará con la clase 1: ¿por qué acá no podés encontrar un intercalado que rompa el programa?',
+    ],
+  },
+
+  preguntar: {
+    titulo: '2 · Preguntar y después actuar',
+    desc: 'Ahora la sesión de cada comprador primero pregunta si la butaca está libre y, si le dicen que sí, manda la reserva. Show confía en que la sesión ya verificó, así que Reservar no vuelve a mirar.',
+    goal: 'Objetivo: lográ que los dos reciban "Reservada ✓".',
+    opts: `<label><input type="checkbox" id="fixed"> Versión corregida: un solo mensaje <code>ReservarSiEstaLibre(12)</code></label>`,
+    init() {
+      mkActors([
+        { id: 'ana', name: 'Ana', kind: 'cliente', color: 'a', col: 1, row: 1, step: 0 },
+        { id: 'beto', name: 'Beto', kind: 'cliente', color: 'b', col: 1, row: 2, step: 0 },
+        { id: 'show', name: 'Show', kind: 'actor', col: '2 / span 2', row: '1 / span 2', state: { b12: 'LIBRE', duenio: '—', confirmados: [] } },
+      ]);
+    },
+    fixed: () => $('fixed') && $('fixed').checked,
+    clientButtons(a) {
+      if (this.fixed()) {
+        return a.step === 0 ? [{ label: 'Enviar ReservarSiEstaLibre(12)', fn: () => { a.step = 3; send(a.id, 'show', { type: 'ReservarSi', label: 'ReservarSiEstaLibre(12)' }); render(); } }] : [];
+      }
+      if (a.step === 0) return [{ label: 'Preguntar: ¿está libre la 12?', fn: () => { a.step = 1; send(a.id, 'show', { type: 'Consultar', label: '¿Está libre la 12?' }); render(); } }];
+      if (a.step === 2 && a.libre) return [{ label: 'Enviar Reservar(12)', fn: () => { a.step = 3; send(a.id, 'show', { type: 'Reservar', label: 'Reservar(12)' }); render(); } }];
+      return [];
+    },
+    clientStatus(a) {
+      if (a.step === 1 || a.step === 3) return 'Esperando respuesta…';
+      if (a.step === 2) return a.libre ? 'Le dijeron que está libre. Puede reservar.' : 'Le dijeron que está ocupada. No compra.';
+      if (a.step === 4) return `Respuesta: <strong>${a.resp}</strong>`;
+      return '';
+    },
+    stateRows: a => [['butaca 12', a.state.b12], ['dueño', a.state.duenio], ['confirmados', a.state.confirmados.join(', ') || '—']],
+    handle(a, msg) {
+      const s = a.state, quien = nombre(msg.from);
+      if (msg.type === 'Consultar') {
+        const libre = s.b12 === 'LIBRE';
+        send('show', msg.from, { type: 'Resp', reply: true, kind: 'consulta', libre, label: libre ? 'Sí, está libre' : 'No, está ocupada' });
+      } else if (msg.type === 'Reservar') {
+        s.b12 = 'RESERVADA'; s.duenio = quien; s.confirmados.push(quien);
+        send('show', msg.from, { type: 'Resp', reply: true, label: 'Reservada ✓' });
+      } else if (msg.type === 'ReservarSi') {
+        if (s.b12 === 'LIBRE') {
+          s.b12 = 'RESERVADA'; s.duenio = quien; s.confirmados.push(quien);
+          send('show', msg.from, { type: 'Resp', reply: true, label: 'Reservada ✓' });
+        } else {
+          send('show', msg.from, { type: 'Resp', reply: true, label: `Rechazada: ya es de ${s.duenio}` });
+        }
+      }
+    },
+    onClient(a, msg) {
+      if (msg.kind === 'consulta') { a.step = 2; a.libre = msg.libre; }
+      else { a.step = 4; a.resp = msg.label; }
+    },
+    check() {
+      const done = c => c.step === 4 || (c.step === 2 && !c.libre);
+      if (!done(actors.ana) || !done(actors.beto)) return null;
+      const conf = actors.show.state.confirmados;
+      if (conf.length === 2) return { malo: true, html: `<strong>¡Lo lograste! Los dos recibieron "Reservada ✓", pero la butaca quedó a nombre de ${actors.show.state.duenio}.</strong>
+        <p style="margin:8px 0 0">Show procesó cada mensaje de a uno, y aun así se rompió. El problema es que la <em>verificación</em> y la <em>acción</em> son dos mensajes distintos: entre el "sí, está libre" y el "Reservar", Show atendió el mensaje del otro comprador. Es el mismo <em>check-then-act</em> de la clase 3, pero entre mensajes. Activá la versión corregida.</p>` };
+      if (this.fixed()) return { malo: false, html: `<strong>Con un solo mensaje, no hay forma de romperlo.</strong>
+        <p style="margin:8px 0 0">La decisión ("¿está libre?") y la acción ("reservar") ocurren dentro del mismo handler, y nadie puede meterse en el medio. La regla: lo que tiene que ser atómico tiene que ser <em>un solo mensaje</em> al actor dueño del estado.</p>` };
+      return { malo: false, html: `<strong>Esta vez salió bien.</strong> <p style="margin:8px 0 0">Reiniciá y probá: ¿qué pasa si los dos preguntan antes de que alguno reserve?</p>` };
+    },
+    pensar: [
+      'Cada actor procesa un mensaje por vez y no hay memoria compartida. ¿Por qué igual hubo una race condition?',
+      'En el diseño de tu ejercicio, ¿hay algún lugar donde un actor pregunta algo y después actúa en base a la respuesta?',
+      '¿Qué pasaría con la versión corregida si Show estuviera partido en un actor por sector y la compra fuera de butacas en dos sectores?',
+    ],
+  },
+
+  deadlock: {
+    titulo: '3 · Esperando dentro del handler',
+    desc: 'Una IA agregó precios dinámicos: para reservar, Show le pide el precio a Precios y espera la respuesta. Pero Precios necesita saber cuántas butacas están ocupadas, y eso solo lo sabe Show…',
+    goal: 'Mandá una reserva y procesá los mensajes. ¿Llega la respuesta a Ana?',
+    opts: `<label><input type="radio" name="dl" value="bloqueante" checked> Show espera la respuesta (versión de la IA)</label>
+           <label><input type="radio" name="dl" value="datos"> Corrección A: Show manda la ocupación en el pedido</label>
+           <label><input type="radio" name="dl" value="async"> Corrección B: Show no espera; la respuesta llega como mensaje</label>`,
+    modo: () => (document.querySelector('input[name=dl]:checked') || { value: 'bloqueante' }).value,
+    init() {
+      mkActors([
+        { id: 'ana', name: 'Ana', kind: 'cliente', color: 'a', col: 1, row: 1 },
+        { id: 'show', name: 'Show', kind: 'actor', col: 2, row: 1, state: { b12: 'LIBRE', ocupadas: 3200, pendiente: null } },
+        { id: 'precios', name: 'Precios', kind: 'actor', col: 3, row: 1, state: {} },
+      ]);
+    },
+    clientButtons: a => [{ label: 'Enviar Reservar(12)', disabled: a.sent, fn: () => { a.sent = true; send(a.id, 'show', { type: 'Reservar', label: 'Reservar(12)' }); render(); } }],
+    clientStatus: a => a.resp ? `Respuesta: <strong>${a.resp}</strong>` : (a.sent ? 'Esperando respuesta…' : ''),
+    stateRows(a) {
+      if (a.id === 'show') return [['butaca 12', a.state.b12], ['ocupadas', a.state.ocupadas.toLocaleString('es-AR')], ['pendiente', a.state.pendiente || '—']];
+      return [['precio base', '$50.000'], ['regla', '+1% cada 1.000 ocupadas']];
+    },
+    precio: n => Math.round(50000 * (1 + Math.floor(n / 1000) / 100)).toLocaleString('es-AR'),
+    handle(a, msg) {
+      const modo = this.modo();
+      if (a.id === 'show') {
+        const s = a.state;
+        const terminar = (precio, cliente) => {
+          s.b12 = 'RESERVADA'; s.ocupadas++; s.pendiente = null;
+          send('show', cliente, { type: 'Resp', reply: true, label: `Reservada a $${precio} ✓` });
+        };
+        if (msg.type === 'Reservar') {
+          if (modo === 'async') {
+            s.pendiente = nombre(msg.from);
+            s._cliente = msg.from;
+            send('show', 'precios', { type: 'Consultar', label: 'ConsultarPrecio(12)', async: true });
+          } else {
+            const m = { type: 'Consultar', label: 'ConsultarPrecio(12)' };
+            if (modo === 'datos') { m.ocupadas = s.ocupadas; m.label = `ConsultarPrecio(12, ocupadas=${s.ocupadas})`; }
+            send('show', 'precios', m);
+            const cliente = msg.from;
+            a.waiting = { type: 'Precio', label: 'la respuesta de Precios', cont: r => terminar(r.precio, cliente) };
+          }
+        } else if (msg.type === 'Ocupacion') {
+          send('show', msg.from, { type: 'Ocupadas', reply: true, label: `ocupadas = ${s.ocupadas}`, n: s.ocupadas });
+        } else if (msg.type === 'PrecioCalculado') {
+          terminar(msg.precio, s._cliente);
+        }
+      } else {
+        // Precios
+        const responder = (orig, n) => {
+          const precio = this.precio(n);
+          if (orig.async) send('precios', 'show', { type: 'PrecioCalculado', label: `PrecioCalculado($${precio})`, precio });
+          else send('precios', 'show', { type: 'Precio', reply: true, label: `precio = $${precio}`, precio });
+        };
+        if (msg.type === 'Consultar') {
+          if (msg.ocupadas != null) responder(msg, msg.ocupadas);
+          else {
+            send('precios', 'show', { type: 'Ocupacion', label: '¿Cuántas ocupadas?' });
+            a.waiting = { type: 'Ocupadas', label: 'la respuesta de Show', cont: r => responder(msg, r.n) };
+          }
+        }
+      }
+    },
+    onClient(a, msg) { a.resp = msg.label; },
+    check() {
+      const sh = actors.show, pr = actors.precios;
+      if (sh.waiting && pr.waiting && inflight === 0) {
+        return { malo: true, html: `<strong>Deadlock: el sistema quedó trabado para siempre.</strong>
+          <p style="margin:8px 0 0">Show está bloqueado <em>dentro</em> del handler de <code>Reservar</code>, esperando a Precios. Precios está bloqueado esperando que Show le diga la ocupación. El pedido de Precios está en la mailbox de Show, pero Show nunca lo va a procesar: está ocupado esperando. Es una espera circular, aunque no haya ningún lock.</p>
+          <p style="margin:8px 0 0">El principio que se viola: un actor no debería bloquearse esperando a otro mientras procesa un mensaje. Probá las dos correcciones.</p>` };
+      }
+      if (actors.ana.resp) {
+        const m = this.modo();
+        const txt = m === 'datos'
+          ? 'Show sigue esperando a Precios, pero Precios ya no necesita preguntarle nada: tiene todo en el pedido. Se rompió el ciclo de espera.'
+          : m === 'async'
+            ? 'Show nunca se bloquea: deja la reserva pendiente y sigue atendiendo su mailbox. Por eso puede contestar la pregunta de Precios, y el precio le llega después como un mensaje más.'
+            : 'Esta vez no se trabó.';
+        return { malo: false, html: `<strong>Ana recibió su respuesta.</strong><p style="margin:8px 0 0">${txt}</p>` };
+      }
+      return null;
+    },
+    pensar: [
+      '¿Qué condición de Coffman aparece acá, aunque no haya locks?',
+      'En la corrección B, ¿qué pasa si mientras la reserva de Ana está pendiente llega otra reserva para la misma butaca? ¿Qué estado intermedio necesita Show?',
+      'Con canales sincrónicos (sin buffer), ¿podría trabarse incluso la corrección B?',
+    ],
+  },
+
+  pipeline: {
+    titulo: '4 · Backpressure',
+    pipeline: true,
+    pensar: [
+      'Para cada mensaje decidí la política: el mail con la entrada, el mail de "recomendaciones de otros shows" y la actualización de "quedan X entradas" en la página.',
+      'Con "frenar al productor", ¿quién termina esperando en realidad? ¿Es aceptable durante la venta?',
+      'Con "encolar sin límite", ¿cuánta memoria hace falta si el pico dura una hora en lugar de un minuto?',
+    ],
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Pipeline con backpressure                                           */
+/* ------------------------------------------------------------------ */
+const MAIL_RATE = 100, DT = 0.1, PEAK = 60, TOTAL = 120;
+let pipeTimer = null;
+
+function simulatePipe(rate, cap, pol) {
+  let t = 0, q = 0, demanda = 0, ventas = 0, descartados = 0, enviados = 0, maxQ = 0, ultimoMail = null;
+  const serie = [];
+  while (t < TOTAL - 1e-9) {
+    const llegan = t < PEAK ? rate * DT : 0;
+    demanda += llegan;
+    const salida = MAIL_RATE * DT;
+    let aceptadas;
+    if (pol === 'infinito') aceptadas = demanda;
+    else {
+      const espacio = Math.max(0, cap + salida - q);
+      aceptadas = Math.min(demanda, espacio);
+    }
+    demanda -= aceptadas;
+    if (pol === 'descartar') { descartados += demanda; demanda = 0; }
+    ventas += aceptadas;
+    q += aceptadas;
+    const sale = Math.min(q, salida);
+    q -= sale; enviados += sale;
+    if (sale > 0) ultimoMail = t + DT;
+    maxQ = Math.max(maxQ, q);
+    t += DT;
+    serie.push({ t, q, aceptadasPorSeg: aceptadas / DT, demanda, ventas, descartados });
+  }
+  return { serie, ventas, descartados, demandaPendiente: demanda, maxQ, q, ultimoMail, enviados };
+}
+
+function fmt(n) { return Math.round(n).toLocaleString('es-AR'); }
+
+function runPipe() {
+  clearInterval(pipeTimer);
+  const rate = +$('rate').value, cap = +$('cap').value;
+  const pol = document.querySelector('input[name=pol]:checked').value;
+  const r = simulatePipe(rate, cap, pol);
+  const maxY = Math.max(r.maxQ, 1);
+  const maxR = Math.max(rate, MAIL_RATE);
+  const capVis = pol === 'infinito' ? Math.max(r.maxQ, 1) : Math.max(cap, 1);
+  let k = 0;
+  $('pResult').className = 'result';
+  $('runPipe').disabled = true;
+  pipeTimer = setInterval(() => {
+    k = Math.min(k + 10, r.serie.length);
+    const p = r.serie[k - 1];
+    $('pFill').style.width = Math.min(100, p.q / capVis * 100) + '%';
+    $('pChan').textContent = `${fmt(p.q)} en el canal` + (pol === 'infinito' ? '' : ` / ${fmt(cap)}`);
+    $('pVentas').textContent = p.t <= PEAK ? `${fmt(rate)}/s quieren comprar` : 'pico terminado';
+    $('pMetrics').innerHTML = [
+      ['tiempo', `${Math.round(p.t)} s`],
+      ['mensajes que entraron al canal', fmt(p.ventas)],
+      ['mensajes en el canal', fmt(p.q)],
+      ['memoria del canal (2 KB c/u)', `${(p.q * 2 / 1024).toFixed(1).replace('.', ',')} MB`],
+      ['compradores frenados', fmt(p.demanda)],
+      ['descartados', fmt(p.descartados)],
+    ].map(([k2, v]) => `<div class="metric"><div class="v">${v}</div><div class="k">${k2}</div></div>`).join('');
+    const pts = r.serie.slice(0, k);
+    const line = (f, max) => pts.map(s => `${(s.t / TOTAL * 600).toFixed(1)},${(155 - f(s) / max * 145).toFixed(1)}`).join(' ');
+    $('pChart').innerHTML = `
+      <line x1="${PEAK / TOTAL * 600}" y1="0" x2="${PEAK / TOTAL * 600}" y2="160" stroke="var(--muted)" stroke-dasharray="4 4"/>
+      <polyline fill="none" stroke="var(--b)" stroke-width="2.5" points="${line(s => s.q, maxY)}"/>
+      <polyline fill="none" stroke="var(--a)" stroke-width="1.5" points="${line(s => s.aceptadasPorSeg, maxR)}"/>`;
+    if (k >= r.serie.length) {
+      clearInterval(pipeTimer);
+      $('runPipe').disabled = false;
+      showPipeResult(r, rate, cap, pol);
+    }
+  }, 60);
+}
+
+function showPipeResult(r, rate, cap, pol) {
+  const quierenComprar = rate * PEAK;
+  let html, malo;
+  if (pol === 'frenar') {
+    malo = r.ventas < quierenComprar;
+    html = `<strong>Se vendieron ${fmt(r.ventas)} de ${fmt(quierenComprar)} entradas que la gente quería comprar en el pico.</strong>
+      <p style="margin:8px 0 0">${cap === 0
+        ? 'Con un canal sincrónico, cada venta espera a que Mails la tome: la venta entera anda al ritmo del proveedor de mails (100 por segundo). La etapa más lenta frena a todo el sistema.'
+        : `El canal absorbe el pico hasta llenarse, y a partir de ahí la venta se frena al ritmo de los mails. ${r.demandaPendiente > 0 ? `Quedaron ${fmt(r.demandaPendiente)} compradores esperando.` : ''}`}
+      Frenar no pierde nada, pero el que espera es el cliente.</p>`;
+  } else if (pol === 'infinito') {
+    malo = false;
+    html = `<strong>Se vendieron todas las entradas, pero el canal llegó a tener ${fmt(r.maxQ)} mensajes (${(r.maxQ * 2 / 1024).toFixed(1).replace('.', ',')} MB).</strong>
+      <p style="margin:8px 0 0">La venta no se frena, pero los mails se atrasan: ${r.q > 0 ? `a los ${TOTAL} s todavía quedan ${fmt(r.q)} por mandar` : `el último salió a los ${Math.round(r.ultimoMail)} s`}. Con un pico más largo, la memoria crece sin límite hasta que el proceso se cae, y ahí sí se pierde todo.</p>`;
+  } else {
+    malo = r.descartados > 0;
+    html = `<strong>Se descartaron ${fmt(r.descartados)} mensajes.</strong>
+      <p style="margin:8px 0 0">La venta nunca se frena y la memoria está acotada, pero lo que no entra se pierde. ¿Es aceptable perder el mail con la entrada? ¿Y la actualización del contador "quedan X entradas", que en un segundo va a ser reemplazada por otra?</p>`;
+  }
+  $('pResult').className = 'result ' + (malo ? 'bad' : 'ok');
+  $('pResult').innerHTML = html;
+}
+
+/* ------------------------------------------------------------------ */
+/* Navegación                                                          */
+/* ------------------------------------------------------------------ */
+let current = 'misma';
+
+function setScenario(key) {
+  current = key;
+  sc = SCENARIOS[key];
+  document.querySelectorAll('#scenarioTabs button').forEach(b => b.classList.toggle('sel', b.dataset.key === key));
+  $('think').innerHTML = '<ul>' + sc.pensar.map(t => `<li>${t}</li>`).join('') + '</ul>';
+  $('actorsView').classList.toggle('hidden', !!sc.pipeline);
+  $('pipeView').classList.toggle('hidden', !sc.pipeline);
+  if (sc.pipeline) return;
+  $('desc').textContent = sc.desc;
+  $('goal').textContent = sc.goal;
+  $('opts').innerHTML = sc.opts || '';
+  $('opts').querySelectorAll('input').forEach(i => i.addEventListener('change', reset));
+  reset();
+}
+
+function reset() {
+  gen++;
+  inflight = 0; logLines = []; finished = false;
+  document.querySelectorAll('#stage .msg').forEach(e => e.remove());
+  $('result').className = 'result';
+  sc.init();
+  render(); renderLog();
+}
+
+function setAuto(on) {
+  clearInterval(autoTimer);
+  if (on) autoTimer = setInterval(() => {
+    if (sc.pipeline) return;
+    Object.values(actors).filter(a => a.kind === 'actor').forEach(a => process(a.id));
+  }, 1300);
+}
+
+$('scenarioTabs').innerHTML = Object.entries(SCENARIOS).map(([k, s]) => `<button data-key="${k}">${s.titulo}</button>`).join('');
+$('scenarioTabs').addEventListener('click', e => { if (e.target.dataset.key) setScenario(e.target.dataset.key); });
+$('reset').onclick = reset;
+$('auto').onchange = e => setAuto(e.target.checked);
+$('rate').oninput = () => $('rateVal').textContent = $('rate').value;
+$('runPipe').onclick = runPipe;
+document.querySelectorAll('input[name=pol]').forEach(r => r.onchange = () => { $('cap').disabled = r.value === 'infinito' && r.checked; });
+setScenario('misma');
+</script>
+</body>
+</html>

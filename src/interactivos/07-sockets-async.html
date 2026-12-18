@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sockets y async</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --c: #8a5cc9; --c-soft: #ece3f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --c: #b38ee8; --c-soft: #33284a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --c: #b38ee8; --c-soft: #33284a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.pc { background: var(--c); color: #fff; border-color: var(--c); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.small { font-size: .85rem; color: var(--muted); }
+input[type=range] { width: 260px; max-width: 100%; }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+label { cursor: pointer; }
+.opts { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0; }
+code, .mono { font-family: ui-monospace, Menlo, monospace; }
+
+/* Framing */
+.stream { display: flex; flex-wrap: wrap; gap: 2px; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+.stream span { padding: 2px 3px; border-radius: 3px; min-width: 1.1em; text-align: center; }
+.stream span.p0 { background: var(--a-soft); } .stream span.p1 { background: var(--b-soft); }
+.stream span.cur { outline: 2px solid var(--hl); }
+.stream span.recv { opacity: 1; } .stream span.pend { opacity: .35; }
+.lane { position: relative; height: 40px; border-radius: 8px; background: var(--code); margin: 12px 0; overflow: hidden; }
+.lane .end { position: absolute; top: 50%; transform: translateY(-50%); font-size: .75rem; color: var(--muted); }
+.packet { position: absolute; top: 50%; transform: translate(-100%, -50%); left: 0; background: var(--c); color: #fff; border-radius: 6px; padding: 3px 8px; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; white-space: pre; transition: left .7s ease-in-out; }
+.recv-box { border-radius: 10px; padding: 12px; background: var(--code); }
+.recv-box h3 { margin-bottom: 6px; }
+.item { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; padding: 3px 8px; border-radius: 6px; margin-bottom: 4px; }
+.item.ok { background: var(--ok-soft); } .item.bad { background: var(--bad-soft); }
+.buf { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; padding: 4px 8px; border: 1px dashed var(--muted); border-radius: 6px; min-height: 1.8em; margin-bottom: 8px; white-space: pre-wrap; word-break: break-all; }
+
+/* Event loop */
+.tl { position: relative; }
+.tlrow { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+@media (max-width: 760px) { .tlrow { grid-template-columns: 90px 1fr; } }
+.tlname { font-size: .8rem; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { position: relative; height: 22px; background: var(--code); border-radius: 4px; overflow: hidden; }
+.track.thread { height: 28px; }
+.seg { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; min-width: 2px; }
+.seg.io { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--border) 4px 7px); top: 8px; bottom: 8px; }
+.seg.ready { background: repeating-linear-gradient(45deg, var(--bad) 0 4px, transparent 4px 8px); opacity: .8; }
+.seg.pool { background: var(--c); opacity: .7; }
+.cover { position: absolute; top: 0; bottom: 0; right: 0; background: var(--panel); transition: width 3s linear; z-index: 2; }
+.axis { display: grid; grid-template-columns: 150px 1fr; gap: 8px; font-size: .7rem; color: var(--muted); }
+@media (max-width: 760px) { .axis { grid-template-columns: 90px 1fr; } }
+.axis .ticks { display: flex; justify-content: space-between; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 22px; height: 10px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+
+/* Memoria */
+.membar { position: relative; height: 34px; background: var(--code); border-radius: 8px; margin: 6px 0 14px; overflow: visible; }
+.membar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; transition: width .15s; }
+.membar .ram { position: absolute; top: -6px; bottom: -6px; border-left: 2px dashed var(--bad); }
+.membar .ramlbl { position: absolute; top: -22px; font-size: .7rem; color: var(--bad); transform: translateX(-50%); white-space: nowrap; }
+.membar .txt { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 10px; font-weight: 600; font-size: .9rem; }
+
+/* await */
+.proc { border-radius: 10px; padding: 12px; }
+.proc.a { background: var(--a-soft); } .proc.b { background: var(--b-soft); }
+.proc.a h3 { color: var(--a); } .proc.b h3 { color: var(--b); }
+pre.code { margin: 0 0 10px; background: var(--code); border-radius: 8px; padding: 8px 0; font-size: .82rem; overflow-x: auto; }
+pre.code div { padding: 1px 10px; white-space: pre; border-left: 3px solid transparent; }
+pre.code div.cur { background: var(--hl); border-left-color: var(--text); font-weight: 600; }
+.var { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; }
+.var + .var { border-top: 1px dashed var(--border); }
+.chip { font-size: .75rem; padding: 3px 7px; border-radius: 6px; color: #fff; font-family: ui-monospace, Menlo, monospace; }
+.chip.a { background: var(--a); } .chip.b { background: var(--b); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/07-sockets-async.html" style="color:var(--muted)">← Volver a la guía de la clase 7</a></p>
+  <h1>Sockets y async</h1>
+  <p class="sub">Práctica · Clase 7 · Entrada Crítica. A las 9:30 hay 300.000 personas conectadas a la sala de espera. Cada conexión es un socket TCP que casi todo el tiempo espera. ¿Cómo las atendemos?</p>
+
+  <div class="tabs" id="tabs">
+    <button data-t="framing" class="sel">1 · El flujo TCP</button>
+    <button data-t="memoria">2 · Threads o tareas</button>
+    <button data-t="loop">3 · El event loop</button>
+    <button data-t="await">4 · Entre dos .await</button>
+  </div>
+
+  <!-- 1. Framing -->
+  <section id="t-framing">
+    <div class="panel">
+      <p>El cliente manda cinco pedidos. TCP <strong>no entrega mensajes</strong>: entrega un flujo de bytes, y la red los corta en paquetes donde le parece. Comparamos dos servidores: uno que supone que cada <code>read</code> trae exactamente un pedido, y otro que acumula en un buffer y usa un delimitador.</p>
+      <div class="opts">
+        <strong>Red:</strong>
+        <label><input type="radio" name="red" value="local" checked> En mi máquina (un paquete por mensaje)</label>
+        <label><input type="radio" name="red" value="real"> Internet (cortes arbitrarios)</label>
+      </div>
+      <div class="opts">
+        <strong>Formato:</strong>
+        <label><input type="radio" name="fmt" value="delim" checked> Delimitador <code>\n</code></label>
+        <label><input type="radio" name="fmt" value="len"> Largo como prefijo (2 dígitos)</label>
+      </div>
+      <div class="row">
+        <button class="pc" id="fNext">Llega el siguiente paquete</button>
+        <button id="fAll">Llegan todos</button>
+        <button id="fNew">Otra conexión</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Lo que envió el cliente (cada color es un paquete distinto)</h3>
+      <div class="stream" id="fStream"></div>
+      <div class="lane" id="fLane"><span class="end" style="left:8px">cliente</span><span class="end" style="right:8px">servidor</span></div>
+      <div class="grid2">
+        <div class="recv-box">
+          <h3>Servidor A: un <code>read</code> = un pedido</h3>
+          <div id="fNaive"><span class="small">Esperando datos…</span></div>
+        </div>
+        <div class="recv-box">
+          <h3>Servidor B: buffer + <span id="fBName">delimitador</span></h3>
+          <div class="small">Buffer acumulado:</div>
+          <div class="buf" id="fBuf"></div>
+          <div id="fBuffered"></div>
+        </div>
+      </div>
+      <div class="result" id="fResult"></div>
+    </div>
+  </section>
+
+  <!-- 2. Memoria -->
+  <section id="t-memoria" class="hidden">
+    <div class="panel">
+      <p>Cada thread reserva unos <strong>100 KB</strong> de stack. Una tarea asincrónica ocupa unos pocos KB (supongamos <strong>2 KB</strong>). El servidor tiene <strong>16 GB</strong> de RAM.</p>
+      <div class="row">
+        <label>Conexiones abiertas: <span class="big" id="mN">1.000</span></label>
+      </div>
+      <input type="range" id="mSlider" min="0" max="1000" value="548" style="width:100%">
+      <h3 style="margin-top:20px">Un thread por conexión</h3>
+      <div class="membar" id="mThreads"><div class="fill" style="background:var(--b)"></div><div class="ram"></div><div class="ramlbl">RAM: 16 GB</div><div class="txt"></div></div>
+      <h3>Una tarea async por conexión</h3>
+      <div class="membar" id="mTasks"><div class="fill" style="background:var(--a)"></div><div class="ram"></div><div class="ramlbl">RAM: 16 GB</div><div class="txt"></div></div>
+      <div class="result" id="mResult"></div>
+      <p class="small" style="margin-top:12px">¿Y qué hace cada uno de esos threads? Una conexión de la sala de espera recibe "faltan X minutos" una vez por segundo y tarda microsegundos en procesarlo. Más del 99,9% del tiempo, el thread está bloqueado en un <code>read</code>, ocupando memoria sin hacer nada.</p>
+    </div>
+  </section>
+
+  <!-- 3. Event loop -->
+  <section id="t-loop" class="hidden">
+    <div class="panel">
+      <p>Un executor con <strong>un solo thread</strong> atiende varias tareas. Cada tarea corre hasta su próximo <code>.await</code>, cede el thread y espera la E/S. Las conexiones de la sala de espera responden un mensaje cada 100 ms. Agregá trabajo y mirá qué le pasa al resto.</p>
+      <div class="row">
+        <button id="lPdf">+ Generar un PDF (50 ms de CPU, sin .await)</button>
+        <button id="lSleep">+ Reintento con <code>std::thread::sleep(300 ms)</code></button>
+        <button id="lReset">Reiniciar</button>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="lFix"> Corrección: el PDF va a <code>spawn_blocking</code> y el reintento usa <code>tokio::time::sleep(..).await</code></label>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tl" id="lTl"></div>
+      <div class="legend">
+        <span><i style="background:var(--a)"></i>corriendo en el thread</span>
+        <span><i style="background:repeating-linear-gradient(45deg, transparent 0 4px, var(--border) 4px 7px)"></i>esperando E/S (.await)</span>
+        <span><i style="background:repeating-linear-gradient(45deg, var(--bad) 0 4px, transparent 4px 8px)"></i>lista, pero el thread está ocupado</span>
+        <span><i style="background:var(--c)"></i>en el pool de bloqueo</span>
+      </div>
+      <div class="result" id="lResult"></div>
+    </div>
+  </section>
+
+  <!-- 4. Await -->
+  <section id="t-await" class="hidden">
+    <div class="panel">
+      <p>Un compañero dice: <em>"uso un executor de un solo thread, así que nunca hay dos tareas a la vez y no necesito sincronizar nada"</em>. Es cierto que entre dos <code>.await</code> nadie te interrumpe. Pero en cada <code>.await</code> el executor puede pasarle el thread a otra tarea. Vos elegís a qué tarea le da el thread.</p>
+      <div class="row" style="justify-content: space-between">
+        <div class="goal">Objetivo: lográ que se les cobre a los dos.</div>
+        <div class="row">
+          <label><input type="checkbox" id="aFix"> Versión corregida: reservar antes del <code>.await</code></label>
+          <button id="aReset">Reiniciar</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="proc a" id="aT0"></div>
+      <div class="panel" style="margin:0"><h3>Sala (Rc&lt;RefCell&gt;)</h3><div id="aState"></div></div>
+      <div class="proc b" id="aT1"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>Orden en que el executor le dio el thread</h3>
+      <div class="row" id="aLog"></div>
+      <div class="result" id="aResult"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <div id="think"></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('es-AR');
+
+const PENSAR = {
+  framing: [
+    '¿Por qué el servidor A funciona perfecto en tu máquina y falla en internet?',
+    'Con el formato de largo como prefijo, ¿qué pasa si llega un paquete con un solo byte del largo?',
+    'Si el cliente manda <code>COMPRAR 12</code> y se corta la conexión antes de la respuesta, ¿sabe si compró? ¿Qué agregarías al mensaje para que reenviarlo no compre dos veces?',
+  ],
+  memoria: [
+    '¿A partir de cuántas conexiones ya no alcanza la RAM con un thread por conexión?',
+    'Con un pool de 1.000 threads la memoria queda acotada. ¿Qué le pasa a la persona número 1.001?',
+    'Async ahorra memoria cuando las conexiones esperan. ¿Sirve igual si cada conexión necesita 1 segundo de CPU?',
+  ],
+  loop: [
+    '¿Por qué un PDF de 50 ms no le hace nada a la compra que lo genera, pero congela a la sala de espera?',
+    '¿Por qué este problema no existía con un thread por conexión?',
+    'Con un executor de varios threads (como el de tokio por defecto), ¿se soluciona o solo se disimula?',
+  ],
+  await: [
+    '¿Cuántos intercalados distintos podés generar acá? Compará con la clase 1, donde había 70.',
+    '¿Qué estado intermedio necesita la butaca para que la versión corregida funcione? ¿Qué pasa si el cobro falla?',
+    'Si se usa un <code>Mutex</code> async y se lo mantiene tomado durante el cobro, también funciona. ¿Qué se pierde?',
+  ],
+};
+
+/* ================================================================== */
+/* 1. Framing                                                          */
+/* ================================================================== */
+const MSGS = ['COMPRAR 12', 'COMPRAR 7', 'ESTADO', 'CANCELAR 12', 'COMPRAR 101'];
+let fBytes = '', fPackets = [], fK = 0, fBuf = '', fNaiveOut = [], fBufOut = [], fNaiveIdx = 0, fAnimating = false;
+
+const fmtSel = () => document.querySelector('input[name=fmt]:checked').value;
+const redSel = () => document.querySelector('input[name=red]:checked').value;
+
+function encode(m, f) { return f === 'delim' ? m + '\n' : String(m.length).padStart(2, '0') + m; }
+
+function cutPackets(bytes, red, f) {
+  if (red === 'local') return MSGS.map(m => encode(m, f));
+  const out = [];
+  let i = 0;
+  while (i < bytes.length) {
+    const n = 2 + Math.floor(Math.random() * 15);
+    out.push(bytes.slice(i, i + n)); i += n;
+  }
+  // Garantizar al menos un corte en medio de un mensaje y un paquete con más de un mensaje
+  if (out.length === MSGS.length) return cutPackets(bytes, red, f);
+  return out;
+}
+
+const show = s => s.replace(/\n/g, '⏎');
+
+function fReset() {
+  const f = fmtSel();
+  fBytes = MSGS.map(m => encode(m, f)).join('');
+  fPackets = cutPackets(fBytes, redSel(), f);
+  fK = 0; fBuf = ''; fNaiveOut = []; fBufOut = []; fNaiveIdx = 0;
+  $('fBName').textContent = f === 'delim' ? 'delimitador' : 'largo como prefijo';
+  $('fResult').className = 'result';
+  fRender();
+}
+
+// Servidor A: interpreta cada paquete como un pedido completo
+function naiveParse(pkt, f) {
+  let txt = pkt;
+  if (f === 'delim') txt = txt.replace(/\n$/, '');
+  else txt = txt.slice(2);
+  const esperado = MSGS[fNaiveIdx];
+  fNaiveIdx++;
+  if (txt === esperado) return { ok: true, txt: `✓ ${show(txt)}` };
+  if (/^COMPRAR \d+$/.test(txt)) return { ok: false, txt: `✗ "${show(txt)}" → ¡compró la butaca equivocada!` };
+  return { ok: false, txt: `✗ "${show(txt)}" → comando desconocido` };
+}
+
+// Servidor B: acumula y extrae mensajes completos
+function bufferedFeed(pkt, f) {
+  fBuf += pkt;
+  const out = [];
+  while (true) {
+    if (f === 'delim') {
+      const i = fBuf.indexOf('\n');
+      if (i < 0) break;
+      out.push(fBuf.slice(0, i)); fBuf = fBuf.slice(i + 1);
+    } else {
+      if (fBuf.length < 2) break;
+      const n = parseInt(fBuf.slice(0, 2), 10);
+      if (fBuf.length < 2 + n) break;
+      out.push(fBuf.slice(2, 2 + n)); fBuf = fBuf.slice(2 + n);
+    }
+  }
+  return out;
+}
+
+function fRender() {
+  let pos = 0, html = '';
+  fPackets.forEach((p, k) => {
+    for (const ch of p) {
+      html += `<span class="p${k % 2} ${k < fK ? 'recv' : 'pend'} ${k === fK - 1 ? 'cur' : ''}">${ch === '\n' ? '⏎' : ch === ' ' ? '&nbsp;' : ch}</span>`;
+      pos++;
+    }
+  });
+  $('fStream').innerHTML = html;
+  $('fNaive').innerHTML = fNaiveOut.length ? fNaiveOut.map(r => `<div class="item ${r.ok ? 'ok' : 'bad'}">${r.txt}</div>`).join('') : '<span class="small">Esperando datos…</span>';
+  $('fBuf').textContent = fBuf ? show(fBuf) : '(vacío)';
+  $('fBuffered').innerHTML = fBufOut.map(m => `<div class="item ok">✓ ${show(m)}</div>`).join('');
+  $('fNext').disabled = $('fAll').disabled = fK >= fPackets.length;
+  if (fK >= fPackets.length) fFinish();
+}
+
+function fDeliver() {
+  if (fK >= fPackets.length) return;
+  const f = fmtSel(), pkt = fPackets[fK];
+  fK++;
+  fNaiveOut.push(naiveParse(pkt, f));
+  fBufOut.push(...bufferedFeed(pkt, f));
+  fRender();
+}
+
+function fNext(cb) {
+  if (fAnimating || fK >= fPackets.length) return;
+  fAnimating = true;
+  const el = document.createElement('div');
+  el.className = 'packet';
+  el.textContent = show(fPackets[fK]);
+  $('fLane').appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.left = '100%'; }));
+  setTimeout(() => { el.remove(); fAnimating = false; fDeliver(); if (cb) cb(); }, 750);
+}
+
+function fAll() {
+  const go = () => { if (fK < fPackets.length) fNext(go); };
+  go();
+}
+
+function fFinish() {
+  const malos = fNaiveOut.filter(r => !r.ok).length;
+  const r = $('fResult');
+  if (redSel() === 'local') {
+    r.className = 'result ok';
+    r.innerHTML = `<strong>Los dos servidores funcionan.</strong> <p style="margin:8px 0 0">En tu máquina, cada <code>write</code> del cliente suele llegar como un paquete aparte, así que "un read = un pedido" parece andar. Ahora elegí "Internet" y mandá de nuevo.</p>`;
+  } else {
+    r.className = 'result ' + (malos ? 'bad' : 'ok');
+    r.innerHTML = malos
+      ? `<strong>El servidor A interpretó mal ${malos} de ${fNaiveOut.length} lecturas.</strong> <p style="margin:8px 0 0">Los paquetes cortan los mensajes por la mitad o pegan varios juntos. El servidor B recibió los ${fBufOut.length} pedidos completos porque no confía en los cortes: acumula bytes y solo procesa cuando el formato le dice que el mensaje está completo. Eso es <em>framing</em>.</p>`
+      : `<strong>Esta vez los cortes coincidieron.</strong> Probá "Otra conexión".`;
+  }
+}
+
+/* ================================================================== */
+/* 2. Memoria                                                          */
+/* ================================================================== */
+const RAM_KB = 16 * 1024 * 1024, MAX_N = 300000, MAX_KB = MAX_N * 100;
+
+function mUpdate() {
+  const s = +$('mSlider').value;
+  const n = Math.max(1, Math.round(Math.pow(10, s / 1000 * Math.log10(MAX_N))));
+  $('mN').textContent = fmt(n);
+  const human = kb => kb >= 1024 * 1024 ? `${(kb / 1024 / 1024).toFixed(1).replace('.', ',')} GB` : kb >= 1024 ? `${fmt(kb / 1024)} MB` : `${fmt(kb)} KB`;
+  [['mThreads', n * 100], ['mTasks', n * 2]].forEach(([id, kb]) => {
+    const box = $(id);
+    box.querySelector('.fill').style.width = Math.min(100, kb / MAX_KB * 100) + '%';
+    box.querySelector('.fill').style.background = kb > RAM_KB ? 'var(--bad)' : (id === 'mThreads' ? 'var(--b)' : 'var(--a)');
+    box.querySelector('.ram').style.left = (RAM_KB / MAX_KB * 100) + '%';
+    box.querySelector('.ramlbl').style.left = (RAM_KB / MAX_KB * 100) + '%';
+    box.querySelector('.txt').textContent = human(kb) + (kb > RAM_KB ? ' — ¡no entra en la RAM!' : '');
+  });
+  const r = $('mResult');
+  if (n * 100 > RAM_KB) {
+    r.className = 'result bad';
+    r.innerHTML = `<strong>Con ${fmt(n)} conexiones, los threads necesitan ${human(n * 100)} solo de stack.</strong> <p style="margin:8px 0 0">Con tareas async, las mismas conexiones ocupan ${human(n * 2)}. La diferencia no es que async sea "más rápido": es que no reserva un stack entero para algo que pasa casi todo el tiempo esperando.</p>`;
+  } else if (n >= 300000) {
+    r.className = 'result ok';
+  } else {
+    r.className = 'result';
+  }
+}
+
+/* ================================================================== */
+/* 3. Event loop                                                       */
+/* ================================================================== */
+const H = 1000;
+const COLORS = ['#6e9bf0', '#5cc07c', '#ee8a5a', '#e8c35a', '#b38ee8', '#ec6b6b', '#5ac8c8', '#d98ed1', '#a0c060', '#e0a070'];
+let lExtra = [];
+
+function heartbeat(offset) {
+  const segs = offset ? [{ k: 'io', d: offset }] : [];
+  for (let t = offset; t < H; t += 100) segs.push({ k: 'cpu', d: 2 }, { k: 'io', d: 98 });
+  return segs;
+}
+
+function baseTasks() {
+  return [
+    { name: 'Sala de espera 1', hb: true, segs: heartbeat(0) },
+    { name: 'Sala de espera 2', hb: true, segs: heartbeat(50) },
+    { name: 'Compra de Ana', segs: [{ k: 'cpu', d: 5 }, { k: 'io', d: 300 }, { k: 'cpu', d: 5 }, { k: 'io', d: 200 }, { k: 'cpu', d: 5 }] },
+    { name: 'Compra de Beto', segs: [{ k: 'io', d: 100 }, { k: 'cpu', d: 5 }, { k: 'io', d: 300 }, { k: 'cpu', d: 5 }] },
+  ];
+}
+
+function simulate(tasks, fix) {
+  const onThread = s => s.k === 'cpu' || ((s.k === 'pdf' || s.k === 'sleep') && !fix);
+  const T = tasks.map((t, ord) => Object.assign({}, t, { ord, i: 0, readyAt: 0, iv: [], done: false, color: COLORS[ord % COLORS.length] }));
+  const thread = [];
+  const advance = (t, now) => {
+    let time = now;
+    while (t.i < t.segs.length && !onThread(t.segs[t.i])) {
+      const s = t.segs[t.i];
+      t.iv.push({ s: time, e: time + s.d, k: s.k === 'pdf' ? 'pool' : 'io' });
+      time += s.d; t.i++;
+    }
+    if (t.i >= t.segs.length) { t.done = true; t.end = time; } else t.readyAt = time;
+  };
+  T.forEach(t => advance(t, 0));
+  let now = 0, guard = 0;
+  while (guard++ < 10000) {
+    const vivos = T.filter(t => !t.done);
+    if (!vivos.length) break;
+    const listos = vivos.filter(t => t.readyAt <= now).sort((a, b) => a.readyAt - b.readyAt || a.ord - b.ord);
+    if (!listos.length) { now = Math.min(...vivos.map(t => t.readyAt)); continue; }
+    const t = listos[0];
+    if (now > t.readyAt) t.iv.push({ s: t.readyAt, e: now, k: 'ready' });
+    while (t.i < t.segs.length && onThread(t.segs[t.i])) {
+      const s = t.segs[t.i];
+      t.iv.push({ s: now, e: now + s.d, k: 'run' });
+      thread.push({ s: now, e: now + s.d, color: t.color, name: t.name });
+      now += s.d; t.i++;
+    }
+    advance(t, now);
+  }
+  const maxEspera = tt => Math.max(0, ...tt.iv.filter(v => v.k === 'ready').map(v => v.e - v.s));
+  const hb = T.filter(t => t.hb);
+  return { T, thread, congelamiento: Math.max(...hb.map(maxEspera)), fin: Math.max(...T.map(t => t.end || 0)) };
+}
+
+function lRender() {
+  const fix = $('lFix').checked;
+  const r = simulate(baseTasks().concat(lExtra), fix);
+  const span = Math.max(H, r.fin);
+  const pct = x => (x / span * 100).toFixed(3) + '%';
+  const segHtml = (v, color) => `<div class="seg ${v.k === 'run' ? '' : v.k}" style="left:${pct(v.s)};width:${pct(v.e - v.s)};${v.k === 'run' ? `background:${color}` : ''}"></div>`;
+  let html = `<div class="tlrow"><div class="tlname"><strong>Thread del executor</strong></div><div class="track thread">${r.thread.map(v => `<div class="seg" title="${v.name}" style="left:${pct(v.s)};width:${pct(v.e - v.s)};background:${v.color}"></div>`).join('')}</div></div>`;
+  if (fix && lExtra.some(t => t.segs.some(s => s.k === 'pdf'))) {
+    const pool = r.T.flatMap(t => t.iv.filter(v => v.k === 'pool'));
+    html += `<div class="tlrow"><div class="tlname">Pool de bloqueo</div><div class="track">${pool.map(v => segHtml(v)).join('')}</div></div>`;
+  }
+  html += r.T.map(t => `<div class="tlrow"><div class="tlname" style="color:${t.color}">${t.name}</div><div class="track">${t.iv.map(v => segHtml(v, t.color)).join('')}</div></div>`).join('');
+  const ticks = [0, .25, .5, .75, 1].map(f => `<span>${Math.round(span * f)} ms</span>`).join('');
+  html += `<div class="axis"><div></div><div class="ticks">${ticks}</div></div>`;
+  html += `<div class="cover" id="lCover" style="width:calc(100% - 158px)"></div>`;
+  $('lTl').innerHTML = html;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const c = $('lCover'); if (c) c.style.width = '0'; }));
+  const res = $('lResult');
+  if (!lExtra.length) {
+    res.className = 'result ok';
+    res.innerHTML = `<strong>Un solo thread alcanza para todos.</strong> <p style="margin:8px 0 0">Cada tarea usa el thread unos pocos milisegundos y el resto del tiempo espera E/S. La sala de espera nunca se retrasa más de ${fmt(r.congelamiento)} ms. Agregá un PDF o un reintento bloqueante.</p>`;
+  } else if (r.congelamiento > 20) {
+    res.className = 'result bad';
+    res.innerHTML = `<strong>La sala de espera estuvo congelada hasta ${fmt(r.congelamiento)} ms.</strong> <p style="margin:8px 0 0">Mientras una tarea hace trabajo de CPU o un <code>sleep</code> bloqueante sin llegar a un <code>.await</code>, no le devuelve el thread al executor. Todas las demás tareas quedan "listas pero sin thread" (en rojo). Con 300.000 conexiones, todas sufren cada PDF. Activá la corrección.</p>`;
+  } else {
+    res.className = 'result ok';
+    res.innerHTML = `<strong>La sala de espera no se congela (máximo ${fmt(r.congelamiento)} ms).</strong> <p style="margin:8px 0 0">El trabajo bloqueante se fue a otro lado: el PDF corre en el pool de <code>spawn_blocking</code> y el reintento espera con un <code>sleep</code> async, que cede el thread. El executor solo hace lo que es rápido.</p>`;
+  }
+}
+
+/* ================================================================== */
+/* 4. Check-then-act a través de un .await                             */
+/* ================================================================== */
+const A_CODE = {
+  bug: [
+    'if sala.esta_libre(12) {',
+    '    cobrar(&cliente).await;      // cede el thread',
+    '    sala.marcar_vendida(12, cliente);',
+    '}',
+  ],
+  fix: [
+    'if sala.esta_libre(12) {',
+    '    sala.marcar_reservada(12, &cliente);',
+    '    cobrar(&cliente).await;      // cede el thread',
+    '    sala.marcar_vendida(12, cliente);',
+    '}',
+  ],
+};
+const A_NAMES = ['Ana', 'Beto'];
+let aS, aLog;
+
+function aReset() {
+  aS = { b12: 'LIBRE', duenio: '—', cobrados: [], pcs: [0, 0], nota: ['', ''] };
+  aLog = [];
+  $('aResult').className = 'result';
+  aRender();
+}
+
+function aRun(i) {
+  const fix = $('aFix').checked, n = A_NAMES[i];
+  if (aS.pcs[i] === 0) {
+    if (aS.b12 === 'LIBRE') {
+      if (fix) { aS.b12 = 'RESERVADA'; aS.duenio = n; }
+      aS.cobrados.push(n);
+      aS.pcs[i] = 1;
+      aS.nota[i] = 'Pausada en el .await del cobro. El thread queda libre.';
+    } else {
+      aS.pcs[i] = 2;
+      aS.nota[i] = `La butaca ya no está libre (${aS.b12}). No compra.`;
+    }
+  } else if (aS.pcs[i] === 1) {
+    aS.b12 = 'VENDIDA'; aS.duenio = n;
+    aS.pcs[i] = 2;
+    aS.nota[i] = 'Terminó.';
+  }
+  aLog.push(i);
+  aRender();
+}
+
+function aRender() {
+  const fix = $('aFix').checked, code = fix ? A_CODE.fix : A_CODE.bug;
+  const awaitLine = fix ? 2 : 1;
+  [0, 1].forEach(i => {
+    const pc = aS.pcs[i];
+    const cur = pc === 0 ? 0 : pc === 1 ? awaitLine : -1;
+    $('aT' + i).innerHTML = `<h3>Tarea de ${A_NAMES[i]}</h3>
+      <pre class="code">${code.map((l, k) => `<div class="${k === cur ? 'cur' : ''}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('')}</pre>
+      <div class="small" style="min-height:2.6em">${aS.nota[i] || 'Lista para empezar.'}</div>
+      <button class="${i ? 'pb' : 'pa'}" ${pc === 2 ? 'disabled' : ''} onclick="aRun(${i})">${pc === 0 ? 'Darle el thread' : pc === 1 ? 'El cobro terminó: retomar' : 'Terminó'}</button>`;
+  });
+  $('aState').innerHTML = [['butaca 12', aS.b12], ['dueño', aS.duenio], ['cobrados', aS.cobrados.join(', ') || '—']]
+    .map(([k, v]) => `<div class="var"><span>${k}</span><strong>${v}</strong></div>`).join('');
+  $('aLog').innerHTML = aLog.length ? aLog.map(i => `<span class="chip ${i ? 'b' : 'a'}">${A_NAMES[i]}</span>`).join('') : '<span class="small">Todavía nada.</span>';
+  if (aS.pcs.every(p => p === 2)) {
+    const r = $('aResult');
+    if (aS.cobrados.length === 2) {
+      r.className = 'result bad';
+      r.innerHTML = `<strong>¡Lo lograste! Se les cobró a los dos y la butaca quedó para ${aS.duenio}.</strong> <p style="margin:8px 0 0">Nunca hubo dos tareas corriendo a la vez, pero sí se intercalaron en el <code>.await</code>. La verificación (<code>esta_libre</code>) y la acción (<code>marcar_vendida</code>) quedaron separadas por un punto donde el executor puede cambiar de tarea. No hay <em>data race</em>, pero sí <em>race condition</em>. Activá la versión corregida.</p>`;
+    } else {
+      r.className = 'result ok';
+      r.innerHTML = fix
+        ? `<strong>Imposible romperlo.</strong> <p style="margin:8px 0 0">Verificar y reservar ocurren sin ningún <code>.await</code> en el medio, así que ninguna otra tarea puede meterse. Después, la tarea puede ceder el thread tranquila: la butaca ya está reservada.</p>`
+        : `<strong>Esta vez salió bien.</strong> <p style="margin:8px 0 0">Reiniciá y probá darle el thread a la otra tarea mientras la primera está pausada en el <code>.await</code>.</p>`;
+    }
+  }
+}
+
+/* ================================================================== */
+/* Navegación                                                          */
+/* ================================================================== */
+function setTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  ['framing', 'memoria', 'loop', 'await'].forEach(x => $('t-' + x).classList.toggle('hidden', x !== t));
+  $('think').innerHTML = '<ul>' + PENSAR[t].map(x => `<li>${x}</li>`).join('') + '</ul>';
+  if (t === 'loop') lRender();
+}
+
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); });
+document.querySelectorAll('input[name=red], input[name=fmt]').forEach(i => i.onchange = fReset);
+$('fNext').onclick = () => fNext();
+$('fAll').onclick = fAll;
+$('fNew').onclick = fReset;
+$('mSlider').oninput = mUpdate;
+$('lPdf').onclick = () => { const k = lExtra.length; lExtra.push({ name: `PDF ${k + 1}`, segs: [{ k: 'io', d: 150 + 180 * k }, { k: 'pdf', d: 50 }] }); lRender(); };
+$('lSleep').onclick = () => { const k = lExtra.length; lExtra.push({ name: `Reintento ${k + 1}`, segs: [{ k: 'io', d: 250 + 150 * k }, { k: 'sleep', d: 300 }] }); lRender(); };
+$('lReset').onclick = () => { lExtra = []; lRender(); };
+$('lFix').onchange = lRender;
+$('aFix').onchange = aReset;
+$('aReset').onclick = aReset;
+
+fReset(); mUpdate(); aReset(); setTab('framing');
+</script>
+</body>
+</html>

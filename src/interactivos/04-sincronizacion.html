@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coordinar sin trabarse</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --c: #8a55c9; --c-soft: #efe5fa;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --c: #b58ae8; --c-soft: #33264a;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --c: #b58ae8; --c-soft: #33264a;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.pc { background: var(--c); color: #fff; border-color: var(--c); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.proc { border-radius: 10px; padding: 12px; border: 2px solid transparent; }
+.proc.a { background: var(--a-soft); } .proc.b { background: var(--b-soft); } .proc.c { background: var(--c-soft); }
+.proc.a h3 { color: var(--a); } .proc.b h3 { color: var(--b); } .proc.c h3 { color: var(--c); }
+pre.code { margin: 0 0 10px; background: var(--code); border-radius: 8px; padding: 8px 0; font-size: .8rem; overflow-x: auto; }
+pre.code div { padding: 1px 10px; white-space: pre; border-left: 3px solid transparent; }
+pre.code div.cur { background: var(--hl); border-left-color: var(--text); font-weight: 600; }
+.status { font-size: .85rem; color: var(--muted); margin-bottom: 8px; min-height: 1.4em; }
+.var { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; }
+.var + .var { border-top: 1px dashed var(--border); }
+.timeline { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
+.chip { font-size: .75rem; padding: 3px 7px; border-radius: 6px; color: #fff; font-family: ui-monospace, Menlo, monospace; }
+.chip.a { background: var(--a); } .chip.b { background: var(--b); } .chip.c { background: var(--c); }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.small { font-size: .85rem; color: var(--muted); }
+input[type=range] { width: 200px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+
+/* Semáforo */
+.fichas { display: flex; gap: 10px; flex-wrap: wrap; min-height: 44px; align-items: center; }
+.ficha { width: 36px; height: 36px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); transition: transform .3s, opacity .3s; animation: pop .35s ease; }
+.ficha.vacia { background: transparent; border: 2px dashed var(--border); box-shadow: none; animation: none; }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.zona { display: flex; gap: 8px; flex-wrap: wrap; min-height: 48px; align-items: center; padding: 8px; border-radius: 10px; border: 1px dashed var(--border); }
+.compra { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--a-soft); font-size: .9rem; animation: pop .35s ease; }
+.compra.bloq { background: var(--bad-soft); }
+.compra button { padding: 2px 8px; font-size: .8rem; }
+.semval { font-family: ui-monospace, Menlo, monospace; font-size: 1.1rem; }
+
+/* Productor-consumidor */
+.pipeline { display: grid; grid-template-columns: 1fr 2fr 1.3fr; gap: 12px; align-items: stretch; }
+@media (max-width: 760px) { .pipeline { grid-template-columns: 1fr; } }
+.box { border-radius: 10px; padding: 12px; background: var(--code); }
+.box.blocked { outline: 2px solid var(--bad); background: var(--bad-soft); }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.slot { width: 30px; height: 38px; border-radius: 6px; border: 2px dashed var(--border); display: flex; align-items: center; justify-content: center; font-size: .7rem; }
+.slot.full { border-style: solid; border-color: var(--b); background: var(--b-soft); animation: pop .25s ease; }
+.worker { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .85rem; }
+.worker .prog { flex: 1; height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
+.worker .prog span { display: block; height: 100%; background: var(--c); }
+.worker.idle .prog span { background: transparent; }
+.stat { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+
+/* Barrera */
+.server { display: grid; grid-template-columns: 110px 1fr 160px; gap: 10px; align-items: center; margin: 8px 0; font-size: .9rem; }
+@media (max-width: 600px) { .server { grid-template-columns: 1fr; } }
+.server .prog { height: 14px; border-radius: 7px; background: var(--border); overflow: hidden; }
+.server .prog span { display: block; height: 100%; background: var(--a); transition: width .1s linear; }
+.tag { font-size: .8rem; padding: 2px 8px; border-radius: 6px; background: var(--code); }
+.tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.bad { background: var(--bad-soft); color: var(--bad); } .tag.wait { background: var(--hl); }
+.log { font-size: .85rem; max-height: 180px; overflow-y: auto; }
+.log div { padding: 3px 0; border-bottom: 1px dashed var(--border); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/04-sincronizacion.html" style="color:var(--muted)">← Volver a la guía de la clase 4</a></p>
+  <h1>Coordinar sin trabarse</h1>
+  <p class="sub">Práctica · Clase 4 · Entrada Crítica. La exclusión mutua no alcanza: la pasarela tiene un límite de conexiones, la emisión es más lenta que la venta y los servidores tienen que abrir todos juntos. Hay que <strong>coordinar</strong>.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="sem" class="sel">1 · El semáforo de la pasarela</button>
+    <button data-tab="pc">2 · La cola de emisión</button>
+    <button data-tab="cv">3 · ¿if o while?</button>
+    <button data-tab="bar">4 · Apertura a las 10:00</button>
+  </div>
+
+  <!-- 1. Semáforo -->
+  <section id="tab-sem">
+    <div class="panel">
+      <h2>Un semáforo es un contador de recursos libres</h2>
+      <p>La pasarela de pago acepta como máximo <strong>N</strong> transacciones simultáneas. Cada ficha verde es una conexión libre. Una compra que llega hace <code>wait</code>: si hay ficha, la toma; si no, queda <strong>bloqueada</strong>. Cuando una compra termina hace <code>signal</code>: si hay alguien bloqueado, le pasa la ficha directamente; si no, la devuelve.</p>
+      <div class="row">
+        <label>Conexiones de la pasarela (valor inicial): <strong id="nval">3</strong></label>
+        <input type="range" id="semN" min="1" max="6" value="3">
+        <label class="row" style="gap:6px">Al hacer <code>signal</code>, despertar a
+          <select id="semPol"><option value="fifo">la primera de la fila</option><option value="rand">una cualquiera (arbitraria)</option></select>
+        </label>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns: 1fr 1fr">
+      <div class="panel" style="margin:0">
+        <div class="row" style="justify-content:space-between">
+          <h3 style="margin:0">Semáforo <span class="semval" id="semState"></span></h3>
+          <div class="row"><button class="pa" id="semWait">Llega una compra (wait)</button><button id="semReset">Reiniciar</button></div>
+        </div>
+        <p class="small" style="margin-top:8px">Fichas disponibles</p>
+        <div class="fichas" id="semFichas"></div>
+        <p class="small" style="margin-top:12px">Pagando (tienen una conexión) — tocá <em>Terminar</em> para hacer <code>signal</code></p>
+        <div class="zona" id="semIn"></div>
+        <p class="small" style="margin-top:12px">Bloqueadas (conjunto L del semáforo)</p>
+        <div class="zona" id="semBlocked"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Traza</h3>
+        <div class="log" id="semLog" style="max-height:330px"><span class="small">Todavía no hay eventos.</span></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>¿Importa a quién se despierta?</h2>
+      <p>Simulamos 5.000 eventos con compras llegando y terminando al azar, con 3 conexiones, y medimos cuánto esperó la compra más desafortunada.</p>
+      <button id="semSim">Comparar políticas</button>
+      <div id="semSimOut" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- 2. Productor-consumidor -->
+  <section id="tab-pc" class="hidden">
+    <div class="panel">
+      <h2>Ventas → cola de emisión → workers de PDF</h2>
+      <p>Los servidores de venta dejan pedidos en un buffer acotado y los workers generan las entradas. Si el buffer se llena, la venta se <strong>bloquea</strong>; si se vacía, los workers se quedan <strong>esperando</strong>. Mové los controles y mirá quién espera a quién.</p>
+      <div class="row">
+        <label>Ventas por segundo: <strong id="pcRateV">4</strong></label><input type="range" id="pcRate" min="1" max="12" value="4">
+        <label>Workers: <strong id="pcWV">2</strong></label><input type="range" id="pcW" min="1" max="5" value="2">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>Segundos por PDF: <strong id="pcDurV">1</strong></label><input type="range" id="pcDur" min="2" max="30" value="10">
+        <label>Capacidad del buffer: <strong id="pcCapV">8</strong></label><input type="range" id="pcCap" min="1" max="20" value="8">
+        <label class="row" style="gap:6px"><input type="checkbox" id="pcInf"> Buffer infinito</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="pa" id="pcPlay">▶ Iniciar</button>
+        <button id="pcReset">Reiniciar</button>
+      </div>
+    </div>
+    <div class="pipeline">
+      <div class="box" id="pcProd">
+        <h3>Ventas (productor)</h3>
+        <div id="pcProdState" class="small"></div>
+      </div>
+      <div class="box">
+        <h3>Buffer <span class="small" id="pcBufLbl"></span></h3>
+        <div class="slots" id="pcSlots"></div>
+        <div class="small" id="pcBufMsg"></div>
+      </div>
+      <div class="box">
+        <h3>Workers (consumidores)</h3>
+        <div id="pcWorkers"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <div class="row stat" id="pcStats"></div>
+      <div class="result" id="pcVerdict"></div>
+    </div>
+  </section>
+
+  <!-- 3. if vs while -->
+  <section id="tab-cv" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2 style="margin-bottom:6px">El worker que se despertó de más</h2>
+          <p class="small" style="margin:0">Dos workers esperan pedidos en una variable de condición. Ventas encola <strong>un</strong> pedido y hace <code>notify_all</code>. Vos sos el scheduler.</p>
+        </div>
+        <div class="row">
+          <label class="row" style="gap:6px">Condición con
+            <select id="cvMode"><option value="if">if</option><option value="while">while</option></select>
+          </label>
+          <button id="cvUndo">Deshacer</button>
+          <button id="cvReset">Reiniciar</button>
+        </div>
+      </div>
+      <div class="goal" id="cvGoal" style="margin-top:12px"></div>
+    </div>
+    <div class="grid">
+      <div class="proc a" id="cv0"></div>
+      <div class="proc b" id="cv1"></div>
+      <div class="proc c" id="cv2"></div>
+    </div>
+    <div class="grid" style="grid-template-columns: 1fr 2fr; margin-top:12px">
+      <div class="panel" style="margin:0">
+        <h3>Estado compartido</h3>
+        <div id="cvShared"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Intercalado ejecutado</h3>
+        <div class="timeline" id="cvTimeline"></div>
+        <div class="result" id="cvResult"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Todos los intercalados</h2>
+      <p>Recorremos todos los órdenes posibles con cada versión del código.</p>
+      <button id="cvAll">Explorar if y while</button>
+      <div id="cvAllOut" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- 4. Barrera -->
+  <section id="tab-bar" class="hidden">
+    <div class="panel">
+      <h2>Nadie vende hasta que todos estén listos</h2>
+      <p>A las 10:00 abre la venta. Cada servidor tiene que cargar el mapa completo de la sala antes de vender. Algunos tardan más que otros. ¿Qué pasa si cada uno abre apenas termina?</p>
+      <div class="row">
+        <label class="row" style="gap:6px"><input type="checkbox" id="barOn" checked> Usar una barrera</label>
+        <button class="pa" id="barGo">Cargar y abrir</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div id="barServers"></div>
+      <div class="result" id="barResult"></div>
+    </div>
+    <div class="panel">
+      <h3>Registro</h3>
+      <div class="log" id="barLog"><span class="small">Todavía no pasó nada.</span></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul id="think"></ul>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const THINK = {
+  sem: [
+    '¿Qué representa el valor del semáforo? ¿Puede ser negativo en esta definición?',
+    'Con la política "arbitraria", una compra puede esperar muchísimo aunque las demás avancen. ¿Qué propiedad de liveness se viola?',
+    'Un semáforo inicializado en 1, ¿en qué se diferencia de un mutex?',
+  ],
+  pc: [
+    'Con el buffer lleno, la venta se frena. ¿Es un problema o una ventaja? ¿Qué pasaría con un buffer infinito si el pico dura 10 minutos?',
+    'Si los workers son más rápidos que las ventas, ¿dónde se pasan el tiempo? ¿Consumen CPU mientras esperan?',
+    '¿Qué valores tendrían los semáforos "lugares vacíos" y "pedidos llenos" en cada momento? ¿Cuánto suman?',
+  ],
+  cv: [
+    '¿Por qué el código es correcto con un solo worker, aunque use if?',
+    'Además de notify_all, ¿qué otra cosa puede despertar a un worker sin que haya pedidos? Probá el botón de despertar espurio.',
+    'Regla práctica: al despertar de un wait, la condición puede haber cambiado. ¿Qué otro thread pudo haberla cambiado en el medio?',
+  ],
+  bar: [
+    '¿Qué servidor marca el momento de apertura cuando hay barrera? ¿Qué pasa si uno se cuelga y nunca llega?',
+    '¿Cómo implementarías la barrera con un contador, un mutex y una variable de condición?',
+    'En un sistema distribuido los servidores no comparten memoria. ¿Cómo se enterarían de que los demás están listos?',
+  ],
+};
+
+function setTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('sel', b.dataset.tab === t));
+  ['sem', 'pc', 'cv', 'bar'].forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+  $('think').innerHTML = THINK[t].map(x => `<li>${x}</li>`).join('');
+  if (t !== 'pc') pcStop();
+}
+$('tabs').addEventListener('click', e => { if (e.target.dataset.tab) setTab(e.target.dataset.tab); });
+
+/* ================= 1. Semáforo ================= */
+let sem;
+function semReset() {
+  sem = { N: +$('semN').value, V: +$('semN').value, L: [], dentro: [], next: 1, log: [] };
+  semRender();
+}
+function semWait() {
+  const id = sem.next++;
+  if (sem.V > 0) { sem.V--; sem.dentro.push(id); semLogAdd(`C${id} wait → toma una conexión`); }
+  else { sem.L.push(id); semLogAdd(`C${id} wait → no hay conexión: se bloquea`); }
+  semRender();
+}
+function semSignal(id) {
+  sem.dentro = sem.dentro.filter(x => x !== id);
+  if (!sem.L.length) { sem.V++; semLogAdd(`C${id} signal → devuelve la conexión`); }
+  else {
+    const idx = $('semPol').value === 'fifo' ? 0 : Math.floor(Math.random() * sem.L.length);
+    const q = sem.L.splice(idx, 1)[0];
+    sem.dentro.push(q);
+    semLogAdd(`C${id} signal → le pasa la conexión a C${q}, que se desbloquea`);
+  }
+  semRender();
+}
+function semLogAdd(txt) { sem.log.unshift({ txt, V: sem.V, L: [...sem.L] }); }
+function semRender() {
+  $('nval').textContent = $('semN').value;
+  $('semState').textContent = `V = ${sem.V} · L = {${sem.L.map(x => 'C' + x).join(', ')}}`;
+  $('semFichas').innerHTML = Array.from({ length: sem.N }, (_, i) => `<div class="ficha ${i < sem.V ? '' : 'vacia'}"></div>`).join('');
+  $('semIn').innerHTML = sem.dentro.length ? sem.dentro.map(id => `<span class="compra">C${id} <button onclick="semSignal(${id})">Terminar</button></span>`).join('') : '<span class="small">Nadie está pagando.</span>';
+  $('semBlocked').innerHTML = sem.L.length ? sem.L.map(id => `<span class="compra bloq">C${id}</span>`).join('') : '<span class="small">No hay compras bloqueadas.</span>';
+  $('semLog').innerHTML = sem.log.length
+    ? '<table><tr><th>Evento</th><th>V</th><th>L</th></tr>' + sem.log.map(e => `<tr><td>${e.txt}</td><td>${e.V}</td><td>{${e.L.map(x => 'C' + x).join(', ')}}</td></tr>`).join('') + '</table>'
+    : '<span class="small">Todavía no hay eventos.</span>';
+}
+$('semWait').onclick = semWait;
+$('semReset').onclick = semReset;
+$('semN').oninput = semReset;
+
+function semSimulate(pol, eventos) {
+  let V = 3, L = [], dentro = [], t = 0, maxEspera = 0, sumaEspera = 0, atendidas = 0, id = 0;
+  const llegada = {};
+  for (let k = 0; k < eventos; k++) {
+    t++;
+    if (Math.random() < 0.5 || !dentro.length) {
+      id++; llegada[id] = t;
+      if (V > 0) { V--; dentro.push(id); atendidas++; }
+      else L.push(id);
+    } else {
+      const sale = dentro.splice(Math.floor(Math.random() * dentro.length), 1)[0];
+      if (!L.length) V++;
+      else {
+        const q = L.splice(pol === 'fifo' ? 0 : Math.floor(Math.random() * L.length), 1)[0];
+        const espera = t - llegada[q];
+        maxEspera = Math.max(maxEspera, espera); sumaEspera += espera; atendidas++;
+        dentro.push(q);
+      }
+    }
+  }
+  for (const q of L) maxEspera = Math.max(maxEspera, t - llegada[q]);
+  return { maxEspera, promedio: sumaEspera / Math.max(atendidas, 1), quedan: L.length };
+}
+$('semSim').onclick = () => {
+  const f = semSimulate('fifo', 5000), r = semSimulate('rand', 5000);
+  $('semSimOut').innerHTML = `
+    <table><tr><th>Política</th><th>Espera promedio</th><th>Peor espera</th></tr>
+    <tr><td>La primera de la fila (FIFO)</td><td>${f.promedio.toFixed(1)}</td><td>${f.maxEspera}</td></tr>
+    <tr><td>Una cualquiera</td><td>${r.promedio.toFixed(1)}</td><td style="color:var(--bad)"><strong>${r.maxEspera}</strong></td></tr></table>
+    <p class="small" style="margin-top:8px">Las esperas se miden en eventos. Mirá sobre todo la peor espera: con la política arbitraria, alguna compra puede quedar relegada una y otra vez mientras las que llegaron después pasan antes. Es <strong>starvation</strong>. La definición del semáforo garantiza exclusión, no equidad.</p>`;
+};
+
+/* ================= 2. Productor-consumidor ================= */
+let pc, pcTimer = null;
+function pcCfg() {
+  return { rate: +$('pcRate').value, W: +$('pcW').value, dur: +$('pcDur').value / 10, cap: +$('pcCap').value, inf: $('pcInf').checked };
+}
+function pcReset() {
+  pcStop();
+  const c = pcCfg();
+  pc = { t: 0, buf: 0, acum: 0, prodBlocked: false, prodBlockedT: 0, idleT: 0, producidas: 0, emitidas: 0, maxBuf: 0,
+         workers: Array.from({ length: c.W }, () => ({ rest: 0, busy: false })), nextId: 1, items: [] };
+  pcRender();
+}
+function pcTick(dt) {
+  const c = pcCfg();
+  while (pc.workers.length < c.W) pc.workers.push({ rest: 0, busy: false });
+  while (pc.workers.length > c.W) pc.workers.pop();
+  pc.t += dt;
+  // productor
+  pc.acum += c.rate * dt;
+  pc.prodBlocked = false;
+  while (pc.acum >= 1) {
+    if (!c.inf && pc.buf >= c.cap) { pc.prodBlocked = true; pc.acum = 1; break; }
+    pc.acum -= 1; pc.buf++; pc.items.push(pc.nextId++); pc.producidas++;
+  }
+  if (pc.prodBlocked) pc.prodBlockedT += dt;
+  pc.maxBuf = Math.max(pc.maxBuf, pc.buf);
+  // consumidores
+  for (const w of pc.workers) {
+    if (w.busy) {
+      w.rest -= dt;
+      if (w.rest <= 0) { w.busy = false; pc.emitidas++; }
+    }
+    if (!w.busy) {
+      if (pc.buf > 0) { pc.buf--; w.item = pc.items.shift(); w.busy = true; w.rest = c.dur; w.total = c.dur; }
+      else pc.idleT += dt;
+    }
+  }
+}
+function pcRender() {
+  const c = pcCfg();
+  $('pcRateV').textContent = c.rate; $('pcWV').textContent = c.W;
+  $('pcDurV').textContent = c.dur.toLocaleString('es-AR'); $('pcCapV').textContent = c.inf ? '∞' : c.cap;
+  $('pcCap').disabled = c.inf;
+  $('pcProd').classList.toggle('blocked', pc.prodBlocked);
+  $('pcProdState').innerHTML = pc.prodBlocked
+    ? '<strong style="color:var(--bad)">Bloqueado:</strong> el buffer está lleno. Las compras esperan para confirmarse.'
+    : `Vendiendo ${c.rate} entradas por segundo.`;
+  const shown = c.inf ? Math.max(pc.buf, 8) : c.cap;
+  const visibles = Math.min(shown, 40);
+  $('pcSlots').innerHTML = Array.from({ length: visibles }, (_, i) => `<div class="slot ${i < pc.buf ? 'full' : ''}">${i < pc.buf ? '#' + pc.items[i] : ''}</div>`).join('') + (shown > 40 ? `<span class="small">… y ${shown - 40} más</span>` : '');
+  $('pcBufLbl').textContent = `(${pc.buf}${c.inf ? '' : ' / ' + c.cap})`;
+  $('pcBufMsg').textContent = pc.buf === 0 ? 'Vacío: los workers no tienen nada para hacer.'
+    : (!c.inf && pc.buf >= c.cap) ? 'Lleno: el productor no puede dejar más pedidos.'
+    : c.inf && pc.buf > 50 ? `Crece sin límite: ${pc.buf} pedidos en memoria.` : '';
+  $('pcWorkers').innerHTML = pc.workers.map((w, i) => `<div class="worker ${w.busy ? '' : 'idle'}">
+      <span style="width:84px">Worker ${i + 1}</span>
+      <div class="prog"><span style="width:${w.busy ? (1 - w.rest / w.total) * 100 : 0}%"></span></div>
+      <span class="small" style="width:120px">${w.busy ? 'PDF #' + w.item : 'esperando pedidos'}</span></div>`).join('');
+  const capacidad = c.W / c.dur;
+  $('pcStats').innerHTML = `<span>t = ${pc.t.toFixed(1)} s</span><span>vendidas: ${pc.producidas}</span><span>emitidas: ${pc.emitidas}</span>
+    <span>productor bloqueado: ${pc.t ? (pc.prodBlockedT / pc.t * 100).toFixed(0) : 0}%</span>
+    <span>capacidad de emisión: ${capacidad.toFixed(1)}/s</span><span>máx. en buffer: ${pc.maxBuf}</span>`;
+  const v = $('pcVerdict');
+  if (pc.t < 3) { v.className = 'result'; return; }
+  if (c.rate > capacidad) {
+    v.className = 'result bad';
+    v.innerHTML = c.inf
+      ? `Se venden ${c.rate}/s pero se emiten ${capacidad.toFixed(1)}/s: el buffer infinito crece sin parar (${pc.buf} pedidos y subiendo). No hay bloqueo, pero la memoria se agota y las entradas llegan cada vez más tarde.`
+      : `Se venden ${c.rate}/s pero solo se emiten ${capacidad.toFixed(1)}/s. El buffer se llena y el productor queda bloqueado: el buffer acotado <strong>frena</strong> la venta al ritmo de la emisión (<em>backpressure</em>).`;
+  } else {
+    v.className = 'result ok';
+    v.innerHTML = `La emisión (${capacidad.toFixed(1)}/s) alcanza para las ventas (${c.rate}/s). El buffer absorbe las ráfagas y los workers a veces esperan sin consumir CPU: están bloqueados en la variable de condición.`;
+  }
+}
+function pcStop() { if (pcTimer) { clearInterval(pcTimer); pcTimer = null; $('pcPlay').textContent = '▶ Iniciar'; } }
+$('pcPlay').onclick = () => {
+  if (pcTimer) return pcStop();
+  pcTimer = setInterval(() => { pcTick(0.1); pcRender(); }, 100);
+  $('pcPlay').textContent = '⏸ Pausar';
+};
+$('pcReset').onclick = pcReset;
+['pcRate', 'pcW', 'pcDur', 'pcCap', 'pcInf'].forEach(id => $(id).addEventListener('input', pcRender));
+
+/* ================= 3. if vs while ================= */
+// MODELO CV START
+const CV_CONS = [
+  'let mut cola = self.cola.lock().unwrap();',
+  '§ cola.is_empty() {',
+  '    cola = self.no_vacia.wait(cola).unwrap();',
+  '    // ← al despertar, vuelve a tomar el lock acá',
+  '}',
+  'let pedido = cola.pop_front().unwrap();',
+  'drop(cola); procesar(pedido);',
+];
+const CV_PROD = [
+  'let mut cola = self.cola.lock().unwrap();',
+  'cola.push_back(pedido);',
+  'self.no_vacia.notify_all();',
+  'drop(cola);',
+];
+const CV_NAMES = ['Worker 1', 'Worker 2', 'Ventas'];
+function cvInit() {
+  return { cola: [], lock: null, pcs: [0, 0, 0], st: ['run', 'run', 'run'], tomados: [null, null] };
+}
+// ¿Puede avanzar el proceso i?
+function cvEnabled(s, i) {
+  const st = s.st[i], pc = s.pcs[i];
+  if (st === 'done' || st === 'panic' || st === 'waiting') return false;
+  if (i === 2) return pc !== 0 || s.lock === null;
+  if (pc === 0 || pc === 3) return s.lock === null;
+  return true;
+}
+function cvStep(s, i, mode) {
+  const pc = s.pcs[i];
+  if (i === 2) {
+    if (pc === 0) { s.lock = 2; s.pcs[2] = 1; return 'lock'; }
+    if (pc === 1) { s.cola.push('P1'); s.pcs[2] = 2; return 'push'; }
+    if (pc === 2) { s.st = s.st.map((x, k) => k < 2 && x === 'waiting' ? 'ready' : x); s.pcs[2] = 3; return 'notify_all'; }
+    if (pc === 3) { s.lock = null; s.st[2] = 'done'; return 'unlock'; }
+  }
+  if (pc === 0) { s.lock = i; s.pcs[i] = 1; return 'lock'; }
+  if (pc === 1) { s.pcs[i] = s.cola.length === 0 ? 2 : 5; return mode; }
+  if (pc === 2) { s.lock = null; s.st[i] = 'waiting'; s.pcs[i] = 3; return 'wait'; }
+  if (pc === 3) { s.lock = i; s.st[i] = 'run'; s.pcs[i] = mode === 'while' ? 1 : 5; return 'retoma lock'; }
+  if (pc === 5) {
+    if (!s.cola.length) { s.st[i] = 'panic'; s.lock = null; return 'pop → PANIC'; }
+    s.tomados[i] = s.cola.shift(); s.pcs[i] = 6; return 'pop';
+  }
+  if (pc === 6) { s.lock = null; s.st[i] = 'done'; return 'unlock'; }
+}
+function cvEnumerate(mode) {
+  let total = 0, panic = 0;
+  (function dfs(s) {
+    const en = [0, 1, 2].filter(i => cvEnabled(s, i));
+    if (!en.length) { total++; if (s.st.includes('panic')) panic++; return; }
+    for (const i of en) { const c = clone(s); cvStep(c, i, mode); dfs(c); }
+  })(cvInit());
+  return { total, panic };
+}
+// MODELO CV END
+
+let cv, cvHist, cvSeq;
+function cvMode() { return $('cvMode').value; }
+function cvReset() { cv = cvInit(); cvHist = []; cvSeq = []; cvRender(); }
+function cvDo(i) { cvHist.push(clone(cv)); cvSeq.push({ i, op: cvStep(cv, i, cvMode()) }); cvRender(); }
+function cvSpurious(i) { cvHist.push(clone(cv)); cv.st[i] = 'ready'; cvSeq.push({ i, op: 'despertar espurio' }); cvRender(); }
+function cvUndo() { if (!cvHist.length) return; cv = cvHist.pop(); cvSeq.pop(); cvRender(); }
+const ST_TXT = { run: '', waiting: 'Bloqueado en wait: espera un notify.', ready: 'Notificado: quiere volver a tomar el lock.', done: 'Terminó.', panic: '💥 panic: pop_front() devolvió None' };
+function cvRender() {
+  const mode = cvMode();
+  $('cvGoal').textContent = mode === 'if'
+    ? 'Objetivo: hacé que un worker entre en pánico. Hay un solo pedido y dos workers.'
+    : 'Ahora con while: intentá lo mismo. ¿Podés romperlo?';
+  [0, 1, 2].forEach(i => {
+    const lines = i === 2 ? CV_PROD : CV_CONS.map(l => l.replace('§', mode));
+    const pc = cv.pcs[i], st = cv.st[i];
+    const fin = st === 'done' || st === 'panic';
+    const code = lines.map((l, k) => `<div class="${!fin && k === pc ? 'cur' : ''}">${l}</div>`).join('');
+    const en = cvEnabled(cv, i);
+    let why = '';
+    if (!en && !fin && st !== 'waiting') why = 'Esperando el lock…';
+    $('cv' + i).innerHTML = `<h3>${CV_NAMES[i]}</h3><pre class="code">${code}</pre>
+      <div class="status">${ST_TXT[st] || why}${cv.tomados[i] ? ' Tomó ' + cv.tomados[i] + '.' : ''}</div>
+      <div class="row"><button class="${['pa', 'pb', 'pc'][i]}" ${en ? '' : 'disabled'} onclick="cvDo(${i})">${fin ? 'Terminó' : 'Ejecutar'}</button>
+      ${i < 2 && st === 'waiting' ? `<button onclick="cvSpurious(${i})" title="El sistema puede despertar un wait sin notify">Despertar espurio</button>` : ''}</div>`;
+  });
+  $('cvShared').innerHTML = `<div class="var"><span>cola</span><strong>[${cv.cola.join(', ')}]</strong></div>
+    <div class="var"><span>lock</span><strong>${cv.lock === null ? 'libre' : CV_NAMES[cv.lock]}</strong></div>`;
+  $('cvTimeline').innerHTML = cvSeq.length ? cvSeq.map(x => `<span class="chip ${'abc'[x.i]}">${CV_NAMES[x.i].replace('Worker ', 'W')}: ${x.op}</span>`).join('') : '<span class="small">Todavía no se ejecutó nada.</span>';
+  $('cvUndo').disabled = !cvHist.length;
+  const r = $('cvResult');
+  const nadie = [0, 1, 2].every(i => !cvEnabled(cv, i));
+  if (cv.st.includes('panic')) {
+    r.className = 'result bad';
+    r.innerHTML = `<strong>¡Pánico!</strong> Los dos workers fueron despertados por <code>notify_all</code>, pero había un solo pedido. El primero en retomar el lock se lo llevó; el segundo, con <code>if</code>, no volvió a mirar la cola y fue directo al <code>pop_front</code>. <br><strong>Solución:</strong> volver a verificar la condición al despertar: <code>while cola.is_empty()</code> (o <code>wait_while</code>).`;
+  } else if (nadie) {
+    r.className = 'result ok';
+    const esperando = [0, 1].filter(i => cv.st[i] === 'waiting').map(i => CV_NAMES[i]);
+    r.innerHTML = `Terminó sin errores.${esperando.length ? ` ${esperando.join(' y ')} sigue esperando el próximo pedido, como corresponde.` : ''}${mode === 'if' ? ' Reiniciá y probá otro orden: hacé que los dos workers lleguen al wait antes de que Ventas encole.' : ''}`;
+  } else r.className = 'result';
+}
+$('cvReset').onclick = cvReset; $('cvUndo').onclick = cvUndo; $('cvMode').onchange = cvReset;
+$('cvAll').onclick = () => {
+  const a = cvEnumerate('if'), b = cvEnumerate('while');
+  $('cvAllOut').innerHTML = `<table><tr><th>Versión</th><th>Intercalados</th><th>Terminan en pánico</th></tr>
+    <tr><td><code>if</code></td><td>${a.total}</td><td style="color:var(--bad)"><strong>${a.panic}</strong></td></tr>
+    <tr><td><code>while</code></td><td>${b.total}</td><td style="color:var(--ok)"><strong>${b.panic}</strong></td></tr></table>
+    <p class="small" style="margin-top:8px">Esto sin contar los despertares espurios, que con <code>if</code> agregan todavía más formas de fallar.</p>`;
+};
+
+/* ================= 4. Barrera ================= */
+let barTimer = null;
+function barRun() {
+  if (barTimer) clearInterval(barTimer);
+  const usar = $('barOn').checked;
+  const servers = Array.from({ length: 4 }, (_, i) => ({ id: i + 1, total: 1.5 + Math.random() * 4, prog: 0, state: 'cargando' }));
+  const log = [];
+  let t = 0, abiertos = 0, errores = 0;
+  const addLog = s => { log.unshift(`[${t.toFixed(1)} s] ${s}`); };
+  $('barResult').className = 'result';
+  function render() {
+    $('barServers').innerHTML = servers.map(s => {
+      const tag = s.state === 'cargando' ? '<span class="tag">cargando mapa…</span>'
+        : s.state === 'esperando' ? `<span class="tag wait">en la barrera (${servers.filter(x => x.state !== 'cargando').length}/4)</span>`
+        : s.prog < 1 ? '<span class="tag bad">¡vendiendo sin mapa!</span>' : '<span class="tag ok">vendiendo</span>';
+      return `<div class="server"><strong>Servidor ${s.id}</strong><div class="prog"><span style="width:${Math.min(s.prog, 1) * 100}%"></span></div>${tag}</div>`;
+    }).join('');
+    $('barLog').innerHTML = log.length ? log.map(x => `<div>${x}</div>`).join('') : '<span class="small">Todavía no pasó nada.</span>';
+  }
+  barTimer = setInterval(() => {
+    t += 0.1;
+    for (const s of servers) {
+      if (s.prog < 1) s.prog = Math.min(1, s.prog + 0.1 / s.total);
+      if (s.state === 'cargando' && s.prog >= 1) {
+        if (usar) { s.state = 'esperando'; addLog(`Servidor ${s.id} terminó de cargar y espera en la barrera.`); }
+        else { s.state = 'abierto'; abiertos++; addLog(`Servidor ${s.id} terminó de cargar y abre la venta.`); }
+      }
+    }
+    if (!usar) {
+      // Sin barrera: el servidor más rápido abre y los clientes de los otros reintentan contra servidores a medio cargar
+      const abiertosYa = servers.filter(s => s.state === 'abierto').length;
+      if (abiertosYa > 0 && Math.random() < 0.25) {
+        const vict = servers.filter(s => s.state === 'cargando');
+        if (vict.length) {
+          const s = vict[Math.floor(Math.random() * vict.length)];
+          s.state = 'abierto'; errores++;
+          addLog(`Servidor ${s.id} recibe clientes que vieron la venta abierta y empieza a vender con el mapa al ${Math.round(s.prog * 100)}%: puede vender butacas que no sabe si están libres.`);
+        }
+      }
+    } else if (servers.every(s => s.state === 'esperando')) {
+      servers.forEach(s => s.state = 'abierto');
+      addLog('Llegaron los 4: la barrera se abre y todos empiezan a vender a la vez.');
+    }
+    render();
+    if (servers.every(s => s.state === 'abierto' && s.prog >= 1)) {
+      clearInterval(barTimer); barTimer = null;
+      const r = $('barResult');
+      if (usar) { r.className = 'result ok'; r.innerHTML = `Todos abrieron a los ${t.toFixed(1)} s, cuando terminó el más lento. Ninguno vendió sin el mapa completo.`; }
+      else if (errores) { r.className = 'result bad'; r.innerHTML = `Hubo ${errores} servidor(es) vendiendo con el mapa incompleto. Sin barrera, cada uno decide solo cuándo empezar, y la apertura "se filtra" antes de que todos estén listos.`; }
+      else { r.className = 'result ok'; r.innerHTML = 'Esta vez tuviste suerte: nadie vendió con el mapa incompleto. Corré de nuevo… ¿siempre sale bien?'; }
+    }
+  }, 100);
+  render();
+}
+$('barGo').onclick = barRun;
+
+semReset(); pcReset(); cvReset(); setTab('sem');
+</script>
+</body>
+</html>

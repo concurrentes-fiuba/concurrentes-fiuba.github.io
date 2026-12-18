@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rompé el algoritmo</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc; --c: #7a55d6; --c-soft: #ece5fb;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d; --c: #a98af0; --c-soft: #2f2648;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d; --c: #a98af0; --c-soft: #2f2648;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.pc { background: var(--c); color: #fff; border-color: var(--c); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.proc { border-radius: 10px; padding: 12px; border: 2px solid transparent; transition: border-color .3s; }
+.proc.a { background: var(--a-soft); } .proc.b { background: var(--b-soft); } .proc.c { background: var(--c-soft); }
+.proc.insc { border-color: var(--ok); }
+.proc.blocked { border-color: var(--bad); border-style: dashed; }
+.proc h3 { margin: 0 0 8px; font-size: 1rem; }
+.proc.a h3 { color: var(--a); } .proc.b h3 { color: var(--b); } .proc.c h3 { color: var(--c); }
+pre.code { margin: 0 0 10px; background: var(--code); border-radius: 8px; padding: 8px 0; font-size: .82rem; overflow-x: auto; }
+pre.code div { padding: 1px 10px; white-space: pre; border-left: 3px solid transparent; }
+pre.code div.cur { background: var(--hl); border-left-color: var(--text); font-weight: 600; }
+pre.code div.sc { color: var(--ok); }
+.locals { font-size: .85rem; color: var(--muted); margin-bottom: 8px; min-height: 1.4em; }
+.mem h3 { margin: 0 0 8px; font-size: 1rem; }
+.var { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; font-size: .9rem; }
+.var + .var { border-top: 1px dashed var(--border); }
+.var.flash { animation: flash .9s ease; }
+@keyframes flash { from { background: var(--hl); } to { background: transparent; } }
+.timeline { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
+.chip { font-size: .75rem; padding: 3px 7px; border-radius: 6px; color: #fff; font-family: ui-monospace, Menlo, monospace; }
+.chip.a { background: var(--a); } .chip.b { background: var(--b); } .chip.c { background: var(--c); }
+.chip.spin { opacity: .55; }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.info { display: block; background: var(--code); border-left: 4px solid var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+label { display: inline-flex; gap: 8px; align-items: center; }
+select { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+
+/* Granularidad */
+.locks { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.lockbox { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 150px; font-size: .85rem; }
+.lockbox.busy { border-color: var(--b); }
+.buyers { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.buyer { border-radius: 8px; padding: 6px 8px; font-size: .75rem; background: var(--code); border-left: 4px solid var(--border); transition: background .2s; }
+.buyer.wait { border-left-color: var(--bad); }
+.buyer.hold { border-left-color: var(--b); background: var(--b-soft); }
+.buyer.pay { border-left-color: var(--a); background: var(--a-soft); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: .8rem; color: var(--muted); }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* Butacas */
+.seats { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.seat { width: 92px; border-radius: 8px; padding: 8px; text-align: center; border: 2px solid var(--border); background: var(--code); font-size: .85rem; transition: all .3s; }
+.seat strong { display: block; font-size: 1.1rem; }
+.seat.a { border-color: var(--a); background: var(--a-soft); } .seat.b { border-color: var(--b); background: var(--b-soft); } .seat.c { border-color: var(--c); background: var(--c-soft); }
+.waitfor { font-family: ui-monospace, Menlo, monospace; font-size: .9rem; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/03-locks.html" style="color:var(--muted)">← Volver a la guía de la clase 3</a></p>
+  <h1>Rompé el algoritmo</h1>
+  <p class="sub">Práctica · Clase 3 · Entrada Crítica. Antes de que existieran los locks del sistema operativo, dos boleterías intentaban turnarse para vender usando solo variables compartidas. Vos sos el scheduler: buscá el intercalado que las rompe.</p>
+
+  <div class="tabs" id="modeTabs">
+    <button data-mode="algo" class="sel">1 · Rompé el algoritmo</button>
+    <button data-mode="gran">2 · ¿Qué tan grande el lock?</button>
+    <button data-mode="grupo">3 · Compras en grupo</button>
+  </div>
+
+  <!-- 1. Algoritmos -->
+  <section id="mode-algo">
+    <div class="tabs" id="algoTabs"></div>
+    <div class="panel">
+      <div class="row" style="justify-content: space-between">
+        <div class="goal" id="algoGoal"></div>
+        <div class="row"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button></div>
+      </div>
+      <p class="small" style="margin:10px 0 0">Las líneas en verde son la <strong>sección crítica</strong>: vender. Si un proceso está parado en una línea de espera cuya condición es falsa, ejecutarla no lo hace avanzar ("espera activa"). Cuando una boletería está en "atender otras cosas", podés <strong>cerrarla</strong>: se queda ahí para siempre.</p>
+    </div>
+    <div class="grid">
+      <div class="proc a" id="p0"></div>
+      <div class="panel mem" style="margin:0"><h3>Memoria compartida</h3><div id="shared"></div></div>
+      <div class="proc b" id="p1"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Intercalado ejecutado</h2>
+      <div class="timeline" id="timeline"></div>
+      <div class="result" id="algoResult"></div>
+    </div>
+    <div class="panel">
+      <h2>¿Y si exploramos todos los estados?</h2>
+      <p>Con dos procesos y pocas variables, la cantidad de estados es finita. Los recorremos todos para saber con certeza si el algoritmo es correcto.</p>
+      <button id="explore">Explorar todos los estados</button>
+      <div id="exploreOut" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- 2. Granularidad -->
+  <section id="mode-gran" class="hidden">
+    <div class="panel">
+      <p>Ya tenemos locks. Pero, ¿qué protegemos con cada uno? Una compra lleva 5 ms verificar la butaca, <strong>800 ms cobrar</strong> y 5 ms escribir. Mirá a 24 compradores intentando comprar con cada estrategia.</p>
+      <div class="row">
+        <label>Un lock por: <select id="strategy"><option value="global">toda la sala</option><option value="sector">sector</option><option value="butaca">butaca</option></select></label>
+        <label><input type="checkbox" id="reserve"> Reservar la butaca y cobrar <strong>fuera</strong> del lock</label>
+        <button id="simReset">Reiniciar</button>
+      </div>
+      <div class="legend" style="margin-top:10px"><span><i style="background:var(--bad)"></i>esperando el lock</span><span><i style="background:var(--b)"></i>con el lock tomado</span><span><i style="background:var(--a)"></i>cobrando sin lock</span></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content: space-between">
+        <div><span class="big" id="rate">0</span> <span>ventas por segundo</span></div>
+        <div class="small" id="simClock"></div>
+      </div>
+      <div class="locks" id="locks" style="margin-top:12px"></div>
+      <div class="buyers" id="buyers"></div>
+    </div>
+    <div class="panel">
+      <h2>¿Cuánto tarda en venderse el estadio?</h2>
+      <p class="small">Estimación con 500 compradores simultáneos y 40.000 butacas.</p>
+      <table id="estimate"></table>
+      <div class="result info" id="granMsg"></div>
+    </div>
+  </section>
+
+  <!-- 3. Compras en grupo -->
+  <section id="mode-grupo" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <label>Escenario: <select id="groupScenario"><option value="2">Ana y Beto</option><option value="3">Ana, Beto y Carla</option></select></label>
+        <label><input type="checkbox" id="ordered"> Tomar los locks en orden de número de butaca</label>
+        <button id="gReset">Reiniciar</button>
+      </div>
+      <div class="goal" style="margin-top:12px" id="groupGoal">Objetivo: lográ que nadie pueda avanzar nunca más.</div>
+    </div>
+    <div class="panel">
+      <h2>Butacas</h2>
+      <div class="seats" id="seats"></div>
+      <div class="waitfor" id="waitfor"></div>
+    </div>
+    <div class="grid" id="groupProcs"></div>
+    <div class="panel" style="margin-top:16px">
+      <div class="result" id="groupResult"></div>
+      <div id="groupExplore" class="small"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul>
+      <li>Con "turnos" nunca se vende doble. ¿Por qué igual es inaceptable para Entrada Crítica?</li>
+      <li>¿Qué diferencia hay entre las banderas normales y al revés? Arreglar un problema generó otro: ¿cuál?</li>
+      <li>¿Qué agrega Peterson a las banderas al revés para que nadie se trabe?</li>
+      <li>¿Por qué cobrar fuera del lock cambia tanto el throughput? ¿Qué nuevo problema trae reservar sin pagar?</li>
+      <li>¿Qué condición de Coffman rompe tomar los locks en orden? ¿Por qué funciona para grupos de cualquier tamaño?</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+// @logic-start
+const yo = i => i === 0 ? 'A' : 'B';
+const otro = i => i === 0 ? 'B' : 'A';
+
+const ALGOS = {
+  turnos: {
+    titulo: 'Turnos',
+    objetivo: 'Objetivo: hacé que una boletería espere para siempre, aunque la otra no esté vendiendo.',
+    codigo: ['loop:', '  esperar hasta turno == yo', '  vender()                    // sección crítica', '  turno = otro', '  atender otras cosas         // no crítica'],
+    ops: [
+      { wait: (s, i) => s.turno === yo(i) },
+      { sc: true },
+      { f: (s, i) => { s.turno = otro(i); } },
+      { nc: true },
+    ],
+  },
+  banderas: {
+    titulo: 'Banderas',
+    objetivo: 'Objetivo: meté a las dos boleterías en la sección crítica al mismo tiempo.',
+    codigo: ['loop:', '  esperar hasta quiere[otro] == false', '  quiere[yo] = true', '  vender()                    // sección crítica', '  quiere[yo] = false', '  atender otras cosas         // no crítica'],
+    ops: [
+      { wait: (s, i) => !s.quiere[otro(i)] },
+      { f: (s, i) => { s.quiere[yo(i)] = true; } },
+      { sc: true },
+      { f: (s, i) => { s.quiere[yo(i)] = false; } },
+      { nc: true },
+    ],
+  },
+  revés: {
+    titulo: 'Banderas al revés',
+    objetivo: 'Objetivo: trabá a las dos boleterías para que ninguna pueda avanzar nunca más.',
+    codigo: ['loop:', '  quiere[yo] = true', '  esperar hasta quiere[otro] == false', '  vender()                    // sección crítica', '  quiere[yo] = false', '  atender otras cosas         // no crítica'],
+    ops: [
+      { f: (s, i) => { s.quiere[yo(i)] = true; } },
+      { wait: (s, i) => !s.quiere[otro(i)] },
+      { sc: true },
+      { f: (s, i) => { s.quiere[yo(i)] = false; } },
+      { nc: true },
+    ],
+  },
+  peterson: {
+    titulo: 'Peterson',
+    objetivo: 'Objetivo: rompelo como quieras: venta doble, traba, o una boletería esperando para siempre.',
+    codigo: ['loop:', '  quiere[yo] = true', '  turno = otro', '  esperar hasta quiere[otro] == false', '             o turno == yo', '  vender()                    // sección crítica', '  quiere[yo] = false', '  atender otras cosas         // no crítica'],
+    lineas: [1, 2, 3, 5, 6, 7],
+    ops: [
+      { f: (s, i) => { s.quiere[yo(i)] = true; } },
+      { f: (s, i) => { s.turno = otro(i); } },
+      { wait: (s, i) => !s.quiere[otro(i)] || s.turno === yo(i) },
+      { sc: true },
+      { f: (s, i) => { s.quiere[yo(i)] = false; } },
+      { nc: true },
+    ],
+  },
+};
+
+const scIndex = a => a.ops.findIndex(o => o.sc);
+const ncIndex = a => a.ops.findIndex(o => o.nc);
+const estadoInicial = () => ({ pcs: [0, 0], turno: 'A', quiere: { A: false, B: false }, cerradas: [false, false] });
+
+function puedeAvanzar(a, s, i) {
+  if (s.cerradas[i]) return false;
+  const op = a.ops[s.pcs[i]];
+  return op.wait ? op.wait(s, i) : true;
+}
+
+// Ejecuta la próxima instrucción de i. Devuelve 'espera' si era una espera con condición falsa.
+function ejecutar(a, s, i) {
+  const op = a.ops[s.pcs[i]];
+  if (op.wait && !op.wait(s, i)) return 'espera';
+  if (op.f) op.f(s, i);
+  s.pcs[i] = (s.pcs[i] + 1) % a.ops.length;
+  return 'avanza';
+}
+
+function diagnostico(a, s) {
+  const sc = scIndex(a);
+  if (s.pcs[0] === sc && s.pcs[1] === sc) return { tipo: 'me' };
+  const activos = [0, 1].filter(i => !s.cerradas[i]);
+  if (activos.length && activos.every(i => !puedeAvanzar(a, s, i))) {
+    return s.cerradas.some(x => x) ? { tipo: 'starvation', quien: activos[0] } : { tipo: 'deadlock' };
+  }
+  return null;
+}
+
+const clave = s => `${s.pcs.join(',')}|${s.turno}|${+s.quiere.A}${+s.quiere.B}|${s.cerradas.map(Number).join('')}`;
+
+// Exploración de todos los estados alcanzables. Con cierres: una boletería en "atender otras cosas" puede quedarse ahí para siempre.
+function explorar(a, conCierres) {
+  const ini = estadoInicial(), vistos = new Map([[clave(ini), ini]]), cola = [ini];
+  let me = 0, dead = 0, starv = 0;
+  while (cola.length) {
+    const s = cola.shift();
+    const d = diagnostico(a, s);
+    if (d && d.tipo === 'me') me++;
+    if (d && d.tipo === 'deadlock') dead++;
+    if (d && d.tipo === 'starvation') starv++;
+    const succ = [];
+    for (const i of [0, 1]) {
+      if (s.cerradas[i]) continue;
+      const c = JSON.parse(JSON.stringify(s));
+      if (ejecutar(a, c, i) === 'avanza') succ.push(c);
+      if (conCierres && s.pcs[i] === ncIndex(a)) { const c2 = JSON.parse(JSON.stringify(s)); c2.cerradas[i] = true; succ.push(c2); }
+    }
+    for (const c of succ) { const k = clave(c); if (!vistos.has(k)) { vistos.set(k, c); cola.push(c); } }
+  }
+  return { estados: vistos.size, me, dead, starv };
+}
+
+/* --- Compras en grupo --- */
+const GRUPOS = {
+  2: [{ nombre: 'Ana', quiere: [10, 11] }, { nombre: 'Beto', quiere: [11, 10] }],
+  3: [{ nombre: 'Ana', quiere: [10, 11] }, { nombre: 'Beto', quiere: [11, 12] }, { nombre: 'Carla', quiere: [12, 10] }],
+};
+
+function planGrupo(esc, ordenado) {
+  return GRUPOS[esc].map(p => ({ nombre: p.nombre, orden: ordenado ? [...p.quiere].sort((x, y) => x - y) : [...p.quiere] }));
+}
+
+// pasos: 0 = lock(primero), 1 = lock(segundo), 2 = comprar y soltar ambos, 3 = terminado
+function grupoPuede(plan, g, i) {
+  const pc = g.pcs[i];
+  if (pc >= 3) return false;
+  if (pc === 2) return true;
+  const b = plan[i].orden[pc];
+  return g.duenio[b] === undefined;
+}
+
+function grupoEjecutar(plan, g, i) {
+  const pc = g.pcs[i];
+  if (pc < 2) g.duenio[plan[i].orden[pc]] = i;
+  if (pc === 2) { plan[i].orden.forEach(b => delete g.duenio[b]); g.compradas.push(i); }
+  g.pcs[i]++;
+}
+
+function grupoTrabado(plan, g) {
+  const vivos = plan.map((_, i) => i).filter(i => g.pcs[i] < 3);
+  return vivos.length > 0 && vivos.every(i => !grupoPuede(plan, g, i));
+}
+
+function grupoExplorar(plan) {
+  let total = 0, trabas = 0;
+  (function dfs(g) {
+    const vivos = plan.map((_, i) => i).filter(i => grupoPuede(plan, g, i));
+    if (!vivos.length) { total++; if (grupoTrabado(plan, g)) trabas++; return; }
+    for (const i of vivos) { const c = JSON.parse(JSON.stringify(g)); grupoEjecutar(plan, c, i); dfs(c); }
+  })({ pcs: plan.map(() => 0), duenio: {}, compradas: [] });
+  return { total, trabas };
+}
+
+/* --- Granularidad: estimación analítica --- */
+function estimar(estrategia, reserva, compradores = 500, butacas = 40000) {
+  const ciclo = 0.81;                 // segundos por compra para un comprador
+  const tenencia = reserva ? 0.01 : 0.81; // segundos con el lock tomado por compra
+  const demandaMax = compradores / ciclo;
+  let capacidad = Infinity;
+  if (estrategia === 'global') capacidad = 1 / tenencia;
+  if (estrategia === 'sector') capacidad = (1 / tenencia) / 0.5; // el Campo concentra la mitad de la demanda
+  const tasa = Math.min(demandaMax, capacidad);
+  return { tasa, segundos: butacas / tasa };
+}
+// @logic-end
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const NOMBRES = ['Boletería A', 'Boletería B'];
+
+/* ---------- 1. Algoritmos ---------- */
+let algoKey = 'turnos', algo = ALGOS.turnos, st, hist, seq, logro;
+
+function setAlgo(k) {
+  algoKey = k; algo = ALGOS[k];
+  document.querySelectorAll('#algoTabs button').forEach(b => b.classList.toggle('sel', b.dataset.algo === k));
+  $('algoGoal').textContent = algo.objetivo;
+  $('exploreOut').innerHTML = '';
+  resetAlgo();
+}
+function resetAlgo() { st = estadoInicial(); hist = []; seq = []; logro = null; renderAlgo(); }
+
+function lineaDe(pc) { return algo.lineas ? algo.lineas[pc] : pc + 1; }
+
+function paso(i) {
+  hist.push(clone(st));
+  const r = ejecutar(algo, st, i);
+  seq.push({ i, spin: r === 'espera' });
+  renderAlgo();
+}
+function cerrar(i) { hist.push(clone(st)); st.cerradas[i] = !st.cerradas[i]; seq.push({ i, cierre: st.cerradas[i] }); renderAlgo(); }
+
+function renderAlgo() {
+  const sc = scIndex(algo), nc = ncIndex(algo);
+  const scLineas = algo.codigo.map((l, k) => /sección crítica/.test(l));
+  [0, 1].forEach(i => {
+    const pc = st.pcs[i], cur = lineaDe(pc);
+    const op = algo.ops[pc];
+    const bloq = op.wait && !op.wait(st, i);
+    const code = algo.codigo.map((l, k) => `<div class="${k === cur || (algoKey === 'peterson' && pc === 2 && k === 4) ? 'cur' : ''} ${scLineas[k] ? 'sc' : ''}">${l}</div>`).join('');
+    const estado = st.cerradas[i] ? 'Cerrada: se queda atendiendo otras cosas para siempre.'
+      : pc === sc ? 'Está en la sección crítica.'
+      : bloq ? 'Esperando: la condición es falsa.' : '';
+    const el = $('p' + i);
+    el.className = `proc ${i ? 'b' : 'a'} ${pc === sc ? 'insc' : ''} ${bloq || st.cerradas[i] ? 'blocked' : ''}`;
+    el.innerHTML = `<h3>${NOMBRES[i]}</h3><pre class="code">${code}</pre>
+      <div class="locals">${estado}</div>
+      <div class="row">
+        <button class="${i ? 'pb' : 'pa'}" ${st.cerradas[i] ? 'disabled' : ''} onclick="paso(${i})">${bloq ? 'Ejecutar (sigue esperando)' : 'Ejecutar siguiente instrucción'}</button>
+        ${pc === nc ? `<button onclick="cerrar(${i})">${st.cerradas[i] ? 'Reabrir' : 'Cerrar boletería'}</button>` : ''}
+      </div>`;
+  });
+  const prev = hist.length ? hist[hist.length - 1] : st;
+  const vars = [['turno', st.turno, prev.turno], ['quiere[A]', st.quiere.A, prev.quiere.A], ['quiere[B]', st.quiere.B, prev.quiere.B]];
+  $('shared').innerHTML = vars.map(([k, v, p]) => `<div class="var ${hist.length && v !== p ? 'flash' : ''}"><span>${k}</span><strong>${v}</strong></div>`).join('');
+  $('timeline').innerHTML = seq.length ? seq.map(s => s.cierre !== undefined
+      ? `<span class="chip ${s.i ? 'b' : 'a'}">${s.cierre ? 'cierra' : 'reabre'}</span>`
+      : `<span class="chip ${s.i ? 'b' : 'a'} ${s.spin ? 'spin' : ''}">${s.i ? 'B' : 'A'}${s.spin ? ' (espera)' : ''}</span>`).join('')
+    : '<span class="small">Todavía no se ejecutó ninguna instrucción.</span>';
+  $('undo').disabled = !hist.length;
+
+  const d = diagnostico(algo, st), res = $('algoResult');
+  if (!d) { res.className = 'result'; return; }
+  res.className = 'result bad';
+  if (d.tipo === 'me') res.innerHTML = '<strong>¡Las dos boleterías están vendiendo a la vez!</strong> Se violó la <em>exclusión mutua</em> (propiedad de safety). Mirá en el intercalado en qué momento las dos pasaron la espera.';
+  if (d.tipo === 'deadlock') res.innerHTML = '<strong>¡Ninguna puede avanzar nunca más!</strong> Cada una espera algo que solo la otra puede cambiar, y la otra también está esperando. Es un <em>deadlock</em>: no se vende nada aunque la sala esté libre.';
+  if (d.tipo === 'starvation') res.innerHTML = `<strong>${NOMBRES[d.quien]} espera para siempre</strong>, aunque nadie está usando la sección crítica. El algoritmo depende de que la otra boletería siga participando. Se viola el requisito de que un proceso que quiere entrar, y encuentra la sección crítica libre, pueda entrar.`;
+}
+
+function undo() { if (!hist.length) return; st = hist.pop(); seq.pop(); renderAlgo(); }
+
+$('algoTabs').innerHTML = Object.entries(ALGOS).map(([k, a]) => `<button data-algo="${k}">${a.titulo}</button>`).join('');
+$('algoTabs').addEventListener('click', e => { if (e.target.dataset.algo) setAlgo(e.target.dataset.algo); });
+$('undo').onclick = undo; $('reset').onclick = resetAlgo;
+$('explore').onclick = () => {
+  const r = explorar(algo, true);
+  const ok = !r.me && !r.dead && !r.starv;
+  $('exploreOut').innerHTML = `<table>
+    <tr><td>Estados alcanzables</td><td><strong>${r.estados}</strong></td></tr>
+    <tr><td>Estados con las dos en la sección crítica</td><td style="color:${r.me ? 'var(--bad)' : 'var(--ok)'}"><strong>${r.me}</strong></td></tr>
+    <tr><td>Estados de deadlock</td><td style="color:${r.dead ? 'var(--bad)' : 'var(--ok)'}"><strong>${r.dead}</strong></td></tr>
+    <tr><td>Estados donde una espera para siempre porque la otra cerró</td><td style="color:${r.starv ? 'var(--bad)' : 'var(--ok)'}"><strong>${r.starv}</strong></td></tr>
+  </table>
+  <div class="result ${ok ? 'ok' : 'bad'}">${ok
+    ? 'No hay ningún estado alcanzable que rompa el algoritmo: <strong>es correcto</strong>, y no porque lo hayamos probado muchas veces, sino porque revisamos todos los casos.'
+    : 'Alcanza con que exista un estado malo alcanzable para que el algoritmo sea incorrecto, aunque casi nunca ocurra.'}</div>`;
+};
+
+/* ---------- 2. Granularidad (simulación animada) ---------- */
+const SECT = ['Campo', 'Platea A', 'Platea B', 'Palco'];
+const REPARTO = [12, 5, 5, 2];
+let sim, simTimer;
+
+function lockDe(b, estr) { return estr === 'global' ? 'Sala' : estr === 'sector' ? SECT[b.sector] : `butaca ${b.id + 1}`; }
+
+function initSim() {
+  const estr = $('strategy').value, reserva = $('reserve').checked;
+  const buyers = [];
+  REPARTO.forEach((n, s) => { for (let k = 0; k < n; k++) buyers.push({ id: buyers.length, sector: s, fase: 'wait', t: 0, etapa: 0 }); });
+  sim = { estr, reserva, buyers, holder: {}, cola: {}, t: 0, ventas: 0 };
+  buyers.forEach(b => b.lock = lockDe(b, estr));
+  renderEstimate();
+}
+
+// Etapas: sin reserva: [lock 810 ms]. Con reserva: [lock 5 ms] -> [cobro 800 ms sin lock] -> [lock 5 ms]
+function etapas(reserva) { return reserva ? [{ lock: true, dur: 5 }, { lock: false, dur: 800 }, { lock: true, dur: 5 }] : [{ lock: true, dur: 810 }]; }
+
+function tick(dt) {
+  const E = etapas(sim.reserva);
+  sim.t += dt;
+  for (const b of sim.buyers) {
+    const e = E[b.etapa];
+    if (b.fase === 'wait') {
+      if (sim.holder[b.lock] === undefined) { sim.holder[b.lock] = b.id; b.fase = 'hold'; b.t = 0; }
+      continue;
+    }
+    b.t += dt;
+    if (b.t >= e.dur) {
+      if (e.lock) delete sim.holder[b.lock];
+      b.etapa++;
+      if (b.etapa >= E.length) { b.etapa = 0; sim.ventas++; }
+      const n = E[b.etapa];
+      b.fase = n.lock ? 'wait' : 'pay'; b.t = 0;
+    }
+  }
+}
+
+function renderSim() {
+  const locksUsados = [...new Set(sim.buyers.map(b => b.lock))];
+  const mostrar = sim.estr === 'butaca' ? [] : locksUsados;
+  $('locks').innerHTML = sim.estr === 'butaca'
+    ? '<div class="small">Cada comprador quiere una butaca distinta: cada uno tiene su propio lock y nadie espera a nadie.</div>'
+    : mostrar.map(l => {
+      const h = sim.holder[l], esperan = sim.buyers.filter(b => b.lock === l && b.fase === 'wait').length;
+      return `<div class="lockbox ${h !== undefined ? 'busy' : ''}">🔒 <strong>${l}</strong><br>${h !== undefined ? `lo tiene el comprador ${h + 1}` : 'libre'}<br><span class="small">${esperan} esperando</span></div>`;
+    }).join('');
+  $('buyers').innerHTML = sim.buyers.map(b => `<div class="buyer ${b.fase}">#${b.id + 1} · ${SECT[b.sector]}<br>${b.fase === 'wait' ? 'esperando lock' : b.fase === 'hold' ? (sim.reserva ? 'reservando' : 'con lock: cobrando') : 'cobrando'}</div>`).join('');
+  const rate = sim.t > 0 ? sim.ventas / (sim.t / 1000) : 0;
+  $('rate').textContent = rate.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  $('simClock').textContent = `tiempo simulado: ${(sim.t / 1000).toFixed(1)} s · ${sim.ventas} ventas`;
+}
+
+function renderEstimate() {
+  const fila = (estr, res) => { const e = estimar(estr, res); return { e, txt: e.segundos > 3600 ? `${(e.segundos / 3600).toLocaleString('es-AR', { maximumFractionDigits: 1 })} horas` : e.segundos > 120 ? `${(e.segundos / 60).toLocaleString('es-AR', { maximumFractionDigits: 1 })} minutos` : `${Math.round(e.segundos)} segundos` }; };
+  const nombres = { global: 'Toda la sala', sector: 'Por sector', butaca: 'Por butaca' };
+  let html = '<tr><th>Lock por</th><th>Cobrando con el lock</th><th>Reservando y cobrando afuera</th></tr>';
+  for (const k of ['global', 'sector', 'butaca']) {
+    const a = fila(k, false), b = fila(k, true);
+    const sel = k === $('strategy').value;
+    html += `<tr style="${sel ? 'background:var(--code)' : ''}"><td>${nombres[k]}</td><td>${a.txt} <span class="small">(${a.e.tasa.toFixed(1)}/s)</span></td><td>${b.txt} <span class="small">(${b.e.tasa.toFixed(1)}/s)</span></td></tr>`;
+  }
+  $('estimate').innerHTML = html;
+  const estr = $('strategy').value, res = $('reserve').checked;
+  $('granMsg').innerHTML =
+    estr === 'global' && !res ? 'Con un solo lock y el cobro adentro, <strong>se vende de a una compra por vez</strong>: 800 ms de cobro bloquean a toda la sala. Correcto, pero inservible.'
+    : estr === 'sector' && !res ? 'Partir por sector ayuda un poco, pero el Campo concentra la mitad de la demanda: su lock es el cuello de botella.'
+    : estr === 'butaca' && !res ? 'Un lock por butaca elimina la espera… pero mirá la pestaña 3: ¿qué pasa cuando una compra necesita <em>dos</em> butacas?'
+    : 'Sacar el cobro del lock reduce el tiempo de tenencia de 810 ms a 10 ms. El lock protege solo el cambio de estado de la butaca, que es lo único que necesita protección. El precio: una butaca puede quedar "reservada" por alguien que nunca paga, y hay que vencer las reservas.';
+}
+
+function startSim() {
+  clearInterval(simTimer); initSim(); renderSim();
+  simTimer = setInterval(() => { for (let k = 0; k < 5; k++) tick(5); renderSim(); }, 25);
+}
+['strategy', 'reserve'].forEach(id => $(id).onchange = startSim);
+$('simReset').onclick = startSim;
+
+/* ---------- 3. Compras en grupo ---------- */
+const CLS = ['a', 'b', 'c'];
+let plan, g, gHist;
+
+function initGrupo() {
+  plan = planGrupo($('groupScenario').value, $('ordered').checked);
+  g = { pcs: plan.map(() => 0), duenio: {}, compradas: [] };
+  gHist = [];
+  $('groupGoal').textContent = $('ordered').checked
+    ? 'Ahora todos toman los locks de menor a mayor. Intentá trabarlos igual.'
+    : 'Objetivo: lográ que nadie pueda avanzar nunca más.';
+  const r = grupoExplorar(plan);
+  $('groupExplore').innerHTML = `Explorando todos los intercalados: <strong>${r.trabas}</strong> de ${r.total} terminan trabados.`;
+  renderGrupo();
+}
+
+function gPaso(i) { gHist.push(clone(g)); grupoEjecutar(plan, g, i); renderGrupo(); }
+
+function renderGrupo() {
+  const butacas = [...new Set(plan.flatMap(p => p.orden))].sort((x, y) => x - y);
+  $('seats').innerHTML = butacas.map(b => {
+    const d = g.duenio[b];
+    return `<div class="seat ${d !== undefined ? CLS[d] : ''}"><strong>${b}</strong>${d !== undefined ? `lock: ${plan[d].nombre}` : 'libre'}</div>`;
+  }).join('');
+  $('groupProcs').style.gridTemplateColumns = `repeat(${Math.min(plan.length, 3)}, 1fr)`;
+  $('groupProcs').innerHTML = plan.map((p, i) => {
+    const pc = g.pcs[i];
+    const lines = [`lock(butaca ${p.orden[0]})`, `lock(butaca ${p.orden[1]})`, `comprar ${p.orden.join(' y ')}; soltar ambos`];
+    const puede = grupoPuede(plan, g, i);
+    const espera = pc < 2 && !puede ? `Esperando la butaca ${p.orden[pc]}, que tiene ${plan[g.duenio[p.orden[pc]]].nombre}.` : pc >= 3 ? '¡Compró!' : '';
+    return `<div class="proc ${CLS[i]} ${pc < 3 && !puede ? 'blocked' : ''}"><h3>${p.nombre} quiere ${GRUPOS[$('groupScenario').value][i].quiere.join(' y ')}</h3>
+      <pre class="code">${lines.map((l, k) => `<div class="${k === pc ? 'cur' : ''}">${l}</div>`).join('')}</pre>
+      <div class="locals">${espera}</div>
+      <button class="p${CLS[i]}" ${puede ? '' : 'disabled'} onclick="gPaso(${i})">${pc >= 3 ? 'Terminó' : 'Ejecutar'}</button></div>`;
+  }).join('');
+  // Grafo de espera
+  const aristas = plan.map((p, i) => (g.pcs[i] < 2 && g.duenio[p.orden[g.pcs[i]]] !== undefined && g.duenio[p.orden[g.pcs[i]]] !== i) ? `${p.nombre} → ${plan[g.duenio[p.orden[g.pcs[i]]]].nombre}` : null).filter(Boolean);
+  $('waitfor').innerHTML = aristas.length ? `Quién espera a quién: ${aristas.join(' · ')}` : '';
+  const res = $('groupResult');
+  if (grupoTrabado(plan, g)) {
+    res.className = 'result bad';
+    res.innerHTML = '<strong>¡Deadlock!</strong> Cada uno tiene una butaca y espera la que tiene otro, formando un ciclo. Se cumplen las cuatro condiciones de Coffman: exclusión mutua, retener y esperar, sin desalojo y <strong>espera circular</strong>. Activá "tomar los locks en orden" y probá de nuevo.';
+  } else if (g.pcs.every(pc => pc >= 3)) {
+    res.className = 'result ok';
+    res.innerHTML = $('ordered').checked
+      ? 'Todos compraron. Con un orden global, quien tiene una butaca solo puede esperar por una de número <em>mayor</em>. Un ciclo necesitaría volver a un número menor: es imposible. Se rompe la <strong>espera circular</strong>.'
+      : 'Todos compraron en este intercalado. Pero eso no prueba nada: reiniciá y buscá uno que los trabe.';
+  } else res.className = 'result';
+}
+
+$('groupScenario').onchange = initGrupo; $('ordered').onchange = initGrupo; $('gReset').onclick = initGrupo;
+
+/* ---------- Modos ---------- */
+$('modeTabs').addEventListener('click', e => {
+  const m = e.target.dataset.mode; if (!m) return;
+  document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+  ['algo', 'gran', 'grupo'].forEach(x => $('mode-' + x).classList.toggle('hidden', x !== m));
+  if (m === 'gran') startSim(); else clearInterval(simTimer);
+});
+
+setAlgo('turnos'); initGrupo(); initSim(); renderSim();
+</script>
+</body>
+</html>
