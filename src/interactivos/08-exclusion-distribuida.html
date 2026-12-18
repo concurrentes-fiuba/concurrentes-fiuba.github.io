@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una sola vez</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --c: #8a55c9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --c: #b48cf0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --c: #b48cf0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button, select, input[type=number] {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+input[type=number] { width: 64px; cursor: text; padding: 4px 6px; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.info { display: block; background: var(--code); border-left: 4px solid var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--text); font-family: system-ui, sans-serif; }
+.scroll { overflow-x: auto; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
+.stats div span { display: block; font-size: .8rem; color: var(--muted); }
+.stats div strong { font-size: 1.3rem; }
+.log { font-size: .85rem; max-height: 220px; overflow-y: auto; background: var(--code); border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, Menlo, monospace; }
+.log div + div { border-top: 1px dashed var(--border); }
+.nodebtns { display: grid; gap: 8px; }
+.nodebtns .row { justify-content: space-between; background: var(--code); border-radius: 8px; padding: 6px 8px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+td.okc { color: var(--ok); } td.badc { color: var(--bad); }
+input.okc { border-color: var(--ok); } input.badc { border-color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/08-exclusion-distribuida.html" style="color:var(--muted)">← Volver a la guía de la clase 8</a></p>
+  <h1>Una sola vez</h1>
+  <p class="sub">Práctica · Clase 8 · Exclusión mutua distribuida. Las réplicas de Entrada Crítica no comparten memoria ni reloj: todo lo que saben de las demás les llega por mensajes.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="lamport" class="sel">1 · Relojes de Lamport</button>
+    <button data-tab="algos">2 · Tres algoritmos</button>
+    <button data-tab="factura">3 · La factura duplicada</button>
+  </div>
+
+  <!-- ===================== Lamport ===================== -->
+  <section id="tab-lamport">
+    <div class="panel">
+      <h2>¿Qué pasó primero?</h2>
+      <p>Las tres réplicas tienen relojes físicos desfasados, así que no se pueden ordenar los logs por hora. El reloj de Lamport es un contador: cada evento lo incrementa, cada mensaje lleva el valor del emisor, y al recibir se toma <code>max(propio, recibido) + 1</code>.</p>
+      <div class="tabs" id="lmodes">
+        <button data-lm="libre" class="sel">Jugar libremente</button>
+        <button data-lm="desafio">Desafío: completá los relojes</button>
+      </div>
+      <div id="lm-libre">
+        <div class="row" id="lcontrols"></div>
+        <div class="row" id="lpending" style="margin-top:10px"></div>
+        <div class="scroll" style="margin-top:12px"><svg id="lsvg"></svg></div>
+        <div class="row" style="margin-top:8px"><button id="lreset">Reiniciar</button><span class="small">Cada evento muestra su reloj de Lamport. Las flechas punteadas son mensajes en viaje.</span></div>
+      </div>
+      <div id="lm-desafio" class="hidden">
+        <p>Este es el reclamo de la clase: una réplica reserva, otra cobra, y una tercera libera las reservas vencidas. Completá el reloj de Lamport de cada evento (todos empiezan en 0).</p>
+        <div class="scroll"><svg id="dsvg"></svg></div>
+        <div class="row" id="dinputs" style="margin-top:12px"></div>
+        <div class="row" style="margin-top:12px"><button class="pa" id="dcheck">Corregir</button><button id="dshow">Ver solución</button></div>
+        <div class="result" id="dres"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Algoritmos ===================== -->
+  <section id="tab-algos" class="hidden">
+    <div class="panel">
+      <h2>¿Quién emite la factura?</h2>
+      <p>Las réplicas compiten por una sección crítica: la tarea que tiene que correr <em>una sola vez</em>. Pedí la sección crítica desde distintas réplicas, avanzá los mensajes de a uno y mirá cuánto cuesta cada entrada. Después tirá una réplica.</p>
+      <div class="row">
+        <div class="tabs" id="algtabs" style="margin:0">
+          <button data-alg="central" class="sel">Centralizado</button>
+          <button data-alg="ra">Ricart-Agrawala</button>
+          <button data-alg="ring">Token ring</button>
+        </div>
+        <label>Réplicas <select id="nsel"><option>3</option><option selected>4</option><option>5</option></select></label>
+      </div>
+      <p class="small" id="algdesc" style="margin-top:10px"></p>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="margin:0">
+        <svg id="asvg" viewBox="0 -30 400 350"></svg>
+        <div class="row" style="margin-top:8px">
+          <button class="pa" id="astep">Paso</button>
+          <button id="aauto">Reproducir</button>
+          <button id="areset">Reiniciar</button>
+        </div>
+        <div class="stats">
+          <div><span>Mensajes</span><strong id="smsg">0</strong></div>
+          <div><span>Entradas a la SC</span><strong id="sent">0</strong></div>
+          <div><span>Mensajes por entrada</span><strong id="sper">—</strong></div>
+          <div><span>En viaje</span><strong id="sq">0</strong></div>
+        </div>
+        <div class="result" id="ares"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Réplicas</h3>
+        <div class="nodebtns" id="nodebtns"></div>
+        <h3 style="margin-top:14px">Registro</h3>
+        <div class="log" id="alog"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Factura ===================== -->
+  <section id="tab-factura" class="hidden">
+    <div class="panel">
+      <h2>La factura duplicada</h2>
+      <p>La facturación mensual se protege con un lock que vence a los 10 segundos (un <em>lease</em>), para que no quede tomado para siempre si la réplica se cae. Avanzá paso a paso.</p>
+      <div class="row">
+        <label class="row" style="gap:6px"><input type="checkbox" id="fencing"> Facturación verifica el <strong>fencing token</strong></label>
+      </div>
+      <div class="scroll" style="margin-top:12px"><svg id="fsvg" viewBox="0 0 720 250"></svg></div>
+      <div class="row" style="margin-top:8px">
+        <button class="pa" id="fstep">Siguiente paso</button>
+        <button id="freset">Reiniciar</button>
+      </div>
+      <div class="log" id="flog" style="margin-top:12px"></div>
+      <div class="result" id="fres"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul>
+      <li>En el desafío de Lamport, si e<sub>a</sub> tiene reloj menor que e<sub>b</sub>, ¿podés asegurar que e<sub>a</sub> causó a e<sub>b</sub>? ¿Y al revés?</li>
+      <li>En Ricart-Agrawala no hay coordinador. ¿Eso lo hace más resistente a fallas que el centralizado? Tirá una réplica y comprobalo.</li>
+      <li>En token ring, si nadie quiere la sección crítica, ¿cuántos mensajes se mandan por minuto? ¿Y en los otros dos algoritmos?</li>
+      <li>En la factura duplicada, ¿por qué no alcanza con que la réplica verifique que todavía tiene el lock justo antes de enviar?</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function setTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('sel', b.dataset.tab === t));
+  ['lamport', 'algos', 'factura'].forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+}
+$('tabs').onclick = e => e.target.dataset.tab && setTab(e.target.dataset.tab);
+
+/* =========================================================
+   1. Relojes de Lamport
+   ========================================================= */
+const LP = 3;
+let L;
+function lreset() {
+  L = { clocks: Array(LP).fill(0), events: [], pending: [], col: 0, nmsg: 0 };
+  lrender();
+}
+function lnew(p, kind, extra = {}) {
+  L.clocks[p] += 1;
+  const ev = { p, t: L.clocks[p], kind, col: ++L.col, ...extra };
+  L.events.push(ev);
+  return ev;
+}
+function llocal(p) { lnew(p, 'local'); lrender(); }
+function lsend(p, to) {
+  const ev = lnew(p, 'send', { to });
+  L.pending.push({ id: ++L.nmsg, from: p, to, ts: ev.t, sendEv: ev });
+  lrender();
+}
+function ldeliver(id) {
+  const m = L.pending.find(x => x.id === id);
+  L.pending = L.pending.filter(x => x.id !== id);
+  const prev = L.clocks[m.to];
+  L.clocks[m.to] = Math.max(prev, m.ts);
+  const ev = lnew(m.to, 'recv', { from: m.from, ts: m.ts, prev });
+  m.sendEv.recv = ev;
+  lrender(ev);
+}
+function lrender(nuevo) {
+  $('lcontrols').innerHTML = [0, 1, 2].map(p => `
+    <div class="row" style="background:var(--code);border-radius:8px;padding:6px 8px">
+      <strong>R${p + 1}</strong> <span class="small">reloj = ${L.clocks[p]}</span>
+      <button onclick="llocal(${p})">Evento local</button>
+      ${[0, 1, 2].filter(q => q !== p).map(q => `<button onclick="lsend(${p},${q})">Enviar a R${q + 1}</button>`).join('')}
+    </div>`).join('');
+  $('lpending').innerHTML = L.pending.length
+    ? '<span class="small">Mensajes en viaje:</span>' + L.pending.map(m => `<button class="pb" onclick="ldeliver(${m.id})">Entregar R${m.from + 1}→R${m.to + 1} (lleva ${m.ts})</button>`).join('')
+    : '<span class="small">No hay mensajes en viaje.</span>';
+  drawSpaceTime($('lsvg'), L.events, L.pending, ev => String(ev.t), nuevo, nuevo ? `Recepción en R${nuevo.p + 1}: max(${nuevo.prev}, ${nuevo.ts}) + 1 = ${nuevo.t}` : null);
+}
+
+function drawSpaceTime(svg, events, pending, labelOf, highlight, note) {
+  const cols = Math.max(8, ...events.map(e => e.col), 0) + 1;
+  const W = 80 + cols * 60, H = 60 + LP * 80;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.minWidth = Math.min(W, 1200) + 'px';
+  const y = p => 50 + p * 80, x = c => 60 + c * 60;
+  let s = `<defs><marker id="arr${svg.id}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${css('--b')}"/></marker></defs>`;
+  for (let p = 0; p < LP; p++) {
+    s += `<text x="10" y="${y(p) + 5}" font-weight="700">R${p + 1}</text>`;
+    s += `<line x1="45" y1="${y(p)}" x2="${W - 10}" y2="${y(p)}" stroke="${css('--border')}" stroke-width="2"/>`;
+  }
+  for (const e of events) if (e.kind === 'send' && e.recv) {
+    s += `<line x1="${x(e.col)}" y1="${y(e.p)}" x2="${x(e.recv.col) - 6}" y2="${y(e.recv.p) + (e.recv.p > e.p ? -6 : 6)}" stroke="${css('--b')}" stroke-width="1.6" marker-end="url(#arr${svg.id})"/>`;
+  }
+  for (const m of pending) {
+    const se = m.sendEv;
+    s += `<line x1="${x(se.col)}" y1="${y(se.p)}" x2="${x(se.col) + 45}" y2="${(y(se.p) + y(m.to)) / 2}" stroke="${css('--b')}" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arr${svg.id})"/>`;
+  }
+  for (const e of events) {
+    const hl = highlight && highlight === e;
+    const fill = e.kind === 'local' ? css('--muted') : e.kind === 'send' ? css('--b') : css('--a');
+    s += `<circle cx="${x(e.col)}" cy="${y(e.p)}" r="${hl ? 9 : 7}" fill="${fill}" stroke="${hl ? css('--text') : 'none'}" stroke-width="2"/>`;
+    s += `<text x="${x(e.col)}" y="${y(e.p) - 14}" text-anchor="middle" font-size="13" font-weight="700">${labelOf(e)}</text>`;
+  }
+  if (note) s += `<text x="60" y="${H - 8}" font-size="13" fill="${css('--muted')}">${note}</text>`;
+  svg.innerHTML = s;
+}
+
+// Desafío: un escenario fijo, calculado con el mismo motor
+const DESAFIO = [
+  ['local', 0, 'R1 recibe el pedido de compra'],
+  ['local', 2, 'R3 recibe "liberar vencidas" del scheduler'],
+  ['send', 0, 1, 'R1 envía "reservar" a R2'],
+  ['send', 2, 1, 'R3 envía "liberar" a R2'],
+  ['recv', 1, 0, 'R2 recibe "reservar" y marca la butaca'],
+  ['send', 1, 2, 'R2 envía "cobrar" a R3'],
+  ['recv', 1, 1, 'R2 recibe "liberar" y libera la butaca'],
+  ['recv', 2, 2, 'R3 recibe "cobrar" y cobra'],
+];
+let D;
+function buildDesafio() {
+  const saved = L;
+  L = { clocks: Array(LP).fill(0), events: [], pending: [], col: 0, nmsg: 0 };
+  const msgs = [];
+  for (const op of DESAFIO) {
+    if (op[0] === 'local') lnew(op[1], 'local');
+    if (op[0] === 'send') { const ev = lnew(op[1], 'send', { to: op[2] }); msgs.push({ from: op[1], to: op[2], ts: ev.t, sendEv: ev }); }
+    if (op[0] === 'recv') {
+      const m = msgs[op[2]];
+      L.clocks[m.to] = Math.max(L.clocks[m.to], m.ts);
+      const ev = lnew(m.to, 'recv', { from: m.from, ts: m.ts });
+      m.sendEv.recv = ev;
+    }
+    L.events[L.events.length - 1].desc = op[op.length - 1];
+  }
+  D = { events: L.events };
+  D.events.forEach((e, i) => e.name = 'e' + (i + 1));
+  L = saved;
+  drawSpaceTime($('dsvg'), D.events, [], e => e.name, null, null);
+  $('dinputs').innerHTML = D.events.map((e, i) => `<label class="row" style="gap:4px;background:var(--code);border-radius:8px;padding:4px 8px" title="${e.desc}"><strong>${e.name}</strong> <span class="small">${e.desc}</span> <input type="number" min="0" id="din${i}"></label>`).join('');
+}
+$('dcheck').onclick = () => {
+  let bien = 0;
+  D.events.forEach((e, i) => {
+    const inp = $('din' + i), ok = +inp.value === e.t && inp.value !== '';
+    inp.className = ok ? 'okc' : 'badc'; if (ok) bien++;
+  });
+  const r = $('dres');
+  if (bien === D.events.length) {
+    r.className = 'result ok';
+    r.innerHTML = '<strong>¡Todo correcto!</strong> Fijate: "liberar" (e7) llega a R2 <em>después</em> de "reservar" (e5), aunque R3 lo envió antes de que R2 reservara. Con los relojes se ve que e4 (envío de "liberar") y e5 son concurrentes: ninguno causó al otro. Por eso la liberación pisó la reserva y el cobro de e8 quedó huérfano.';
+  } else {
+    r.className = 'result bad';
+    r.innerHTML = `Tenés ${bien} de ${D.events.length} bien. Recordá: un evento local o un envío suma 1 al reloj propio; al recibir, primero tomás el máximo entre tu reloj y el que trae el mensaje, y después sumás 1.`;
+  }
+};
+$('dshow').onclick = () => { D.events.forEach((e, i) => { $('din' + i).value = e.t; }); drawSpaceTime($('dsvg'), D.events, [], e => `${e.name}: ${e.t}`, null, null); $('dcheck').onclick(); };
+$('lreset').onclick = lreset;
+$('lmodes').onclick = e => {
+  const m = e.target.dataset.lm; if (!m) return;
+  document.querySelectorAll('#lmodes button').forEach(b => b.classList.toggle('sel', b.dataset.lm === m));
+  $('lm-libre').classList.toggle('hidden', m !== 'libre');
+  $('lm-desafio').classList.toggle('hidden', m !== 'desafio');
+};
+
+/* =========================================================
+   2. Tres algoritmos
+   ========================================================= */
+const DESC = {
+  central: 'Un coordinador (R1) otorga el permiso. Para entrar: pedido al coordinador, OK de vuelta, y al salir un aviso de liberación. Si la sección crítica está ocupada, el coordinador encola el pedido y no responde hasta que se libere.',
+  ra: 'Sin coordinador. Para entrar, la réplica pide permiso a todas las demás con su reloj de Lamport y espera un OK de cada una. Quien está adentro, o quiere entrar con un pedido más viejo, difiere su respuesta hasta salir.',
+  ring: 'Las réplicas forman un anillo y un token circula entre ellas. Solo quien tiene el token puede entrar. Al salir, o si no lo quiere, lo pasa a la siguiente.',
+};
+let A, alg = 'central', auto = false, busy = false;
+
+function areset() {
+  const n = +$('nsel').value;
+  A = {
+    n, cola: [], msgs: 0, entradas: 0, log: [],
+    nodes: Array.from({ length: n }, (_, i) => ({ i, estado: 'idle', caido: false, clock: 0, ts: null, oks: 0, deferred: [] })),
+    coord: { ocupado: null, fila: [] },
+    holder: 0, tokenPerdido: false,
+  };
+  $('algdesc').textContent = DESC[alg];
+  log('Inicio. ' + (alg === 'ring' ? 'R1 tiene el token.' : alg === 'central' ? 'R1 es el coordinador.' : 'Todos los relojes en 0.'));
+  arender();
+}
+function log(t) { A.log.unshift(t); }
+function send(from, to, tipo, data = {}) { A.cola.push({ from, to, tipo, ...data }); A.msgs++; }
+function nombre(i) { return 'R' + (i + 1); }
+
+function pedir(i) {
+  const nd = A.nodes[i];
+  if (nd.caido || nd.estado !== 'idle') return;
+  nd.estado = 'quiere';
+  if (alg === 'central') { send(i, 0, 'PEDIDO'); log(`${nombre(i)} pide la SC al coordinador.`); }
+  if (alg === 'ra') {
+    nd.clock++; nd.ts = nd.clock; nd.oks = 0;
+    log(`${nombre(i)} pide la SC con timestamp (${nd.ts}, ${nombre(i)}) a todas.`);
+    A.nodes.forEach(o => o.i !== i && send(i, o.i, 'REQ', { ts: nd.ts }));
+  }
+  if (alg === 'ring') {
+    log(`${nombre(i)} quiere la SC y espera el token.`);
+    if (A.holder === i && !A.cola.length && !A.tokenPerdido) entrar(i);
+  }
+  arender();
+}
+function entrar(i) { A.nodes[i].estado = 'sc'; A.entradas++; log(`✔ ${nombre(i)} entra a la sección crítica.`); }
+function salir(i) {
+  const nd = A.nodes[i];
+  if (nd.estado !== 'sc' || nd.caido) return;
+  nd.estado = 'idle';
+  log(`${nombre(i)} sale de la SC.`);
+  if (alg === 'central') send(i, 0, 'LIBERAR');
+  if (alg === 'ra') { nd.deferred.forEach(j => send(i, j, 'OK')); nd.deferred = []; nd.ts = null; }
+  if (alg === 'ring') passToken(i);
+  arender();
+}
+function passToken(i) {
+  const j = (i + 1) % A.n;
+  A.holder = null;
+  send(i, j, 'TOKEN');
+}
+function tirar(i) {
+  const nd = A.nodes[i];
+  nd.caido = !nd.caido;
+  log(nd.caido ? `💥 ${nombre(i)} se cae.` : `${nombre(i)} vuelve (sin recordar nada).`);
+  if (!nd.caido) { Object.assign(nd, { estado: 'idle', ts: null, oks: 0, deferred: [] }); if (i === 0 && alg === 'central') A.coord = { ocupado: null, fila: [] }; }
+  arender();
+}
+
+function recibir(m) {
+  const nd = A.nodes[m.to];
+  if (nd.caido) { log(`✖ ${m.tipo} de ${nombre(m.from)} a ${nombre(m.to)} se pierde: ${nombre(m.to)} está caída.`); if (m.tipo === 'TOKEN') A.tokenPerdido = true; return; }
+  if (alg === 'central') {
+    const c = A.coord;
+    if (m.tipo === 'PEDIDO') {
+      if (c.ocupado === null) { c.ocupado = m.from; send(0, m.from, 'OK'); log(`Coordinador: SC libre, OK a ${nombre(m.from)}.`); }
+      else { c.fila.push(m.from); log(`Coordinador: SC ocupada por ${nombre(c.ocupado)}, encola a ${nombre(m.from)}.`); }
+    }
+    if (m.tipo === 'OK') entrar(m.to);
+    if (m.tipo === 'LIBERAR') {
+      c.ocupado = null;
+      if (c.fila.length) { const nx = c.fila.shift(); c.ocupado = nx; send(0, nx, 'OK'); log(`Coordinador: OK al siguiente en la fila, ${nombre(nx)}.`); }
+      else log('Coordinador: SC libre.');
+    }
+  }
+  if (alg === 'ra') {
+    nd.clock = Math.max(nd.clock, m.ts || 0) + 1;
+    if (m.tipo === 'REQ') {
+      const mio = [nd.ts, m.to], suyo = [m.ts, m.from];
+      const gano = nd.estado === 'sc' || (nd.estado === 'quiere' && (mio[0] < suyo[0] || (mio[0] === suyo[0] && mio[1] < suyo[1])));
+      if (gano) { nd.deferred.push(m.from); log(`${nombre(m.to)} difiere a ${nombre(m.from)} (${nd.estado === 'sc' ? 'está adentro' : `su pedido (${nd.ts}) es anterior a (${m.ts})`}).`); }
+      else { send(m.to, m.from, 'OK', { ts: nd.clock }); log(`${nombre(m.to)} responde OK a ${nombre(m.from)}.`); }
+    }
+    if (m.tipo === 'OK') {
+      nd.oks++;
+      log(`${nombre(m.to)} recibe OK de ${nombre(m.from)} (${nd.oks}/${A.n - 1}).`);
+      if (nd.oks === A.n - 1 && nd.estado === 'quiere') entrar(m.to);
+    }
+  }
+  if (alg === 'ring' && m.tipo === 'TOKEN') {
+    A.holder = m.to;
+    if (nd.estado === 'quiere') entrar(m.to);
+  }
+}
+
+function puedePasarToken() {
+  if (alg !== 'ring' || A.cola.length || A.holder === null || A.tokenPerdido) return false;
+  const h = A.nodes[A.holder];
+  return !h.caido && h.estado === 'idle';
+}
+function hayTrabajo() {
+  if (A.cola.length) return true;
+  if (alg === 'ring' && A.holder !== null && !A.tokenPerdido) {
+    const h = A.nodes[A.holder];
+    if (!h.caido && h.estado === 'idle' && A.nodes.some(x => x.estado === 'quiere' && !x.caido)) return true;
+  }
+  return false;
+}
+
+async function apaso() {
+  if (busy) return;
+  if (!A.cola.length && alg === 'ring' && A.holder !== null && !A.tokenPerdido) {
+    const h = A.nodes[A.holder];
+    if (!h.caido && h.estado === 'idle') passToken(A.holder);
+  }
+  const m = A.cola.shift();
+  if (!m) { arender(); return; }
+  busy = true;
+  await animar(m);
+  recibir(m);
+  busy = false;
+  arender();
+}
+
+function pos(i, n = A.n) {
+  const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
+  return [200 + 110 * Math.cos(ang), 150 + 110 * Math.sin(ang)];
+}
+function color(tipo) { return { OK: css('--ok'), TOKEN: css('--c'), LIBERAR: css('--muted') }[tipo] || css('--b'); }
+
+async function animar(m) {
+  const svg = $('asvg');
+  const [x1, y1] = pos(m.from), [x2, y2] = pos(m.to);
+  const g = document.createElementNS(NS, 'g');
+  g.innerHTML = `<circle r="9" fill="${color(m.tipo)}"/><text text-anchor="middle" y="-13" font-size="11" font-weight="700">${m.tipo}</text>`;
+  svg.appendChild(g);
+  const dur = 550, t0 = performance.now();
+  await new Promise(res => {
+    (function f(now) {
+      const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      g.setAttribute('transform', `translate(${x1 + (x2 - x1) * e},${y1 + (y2 - y1) * e})`);
+      k < 1 ? requestAnimationFrame(f) : res();
+    })(t0);
+  });
+  g.remove();
+}
+
+function diagnostico() {
+  const quieren = A.nodes.filter(x => x.estado === 'quiere' && !x.caido);
+  const adentro = A.nodes.find(x => x.estado === 'sc');
+  if (adentro && adentro.caido) return `${nombre(adentro.i)} se cayó <strong>dentro</strong> de la sección crítica. Nadie más puede entrar nunca, con ningún algoritmo, salvo que se detecte la caída.`;
+  if (!quieren.length || hayTrabajo() || adentro) return null;
+  if (alg === 'central' && A.coord.ocupado !== null && A.nodes[A.coord.ocupado].caido) return `El coordinador le otorgó la SC a ${nombre(A.coord.ocupado)}, que está caída. Va a esperar su liberación para siempre: ${quieren.map(q => nombre(q.i)).join(', ')} no ${quieren.length > 1 ? 'pueden' : 'puede'} entrar.`;
+  if (alg === 'central' && A.nodes[0].caido) return `El coordinador (R1) está caído: ${quieren.map(q => nombre(q.i)).join(', ')} ${quieren.length > 1 ? 'esperan' : 'espera'} un OK que nunca va a llegar. Es un punto único de falla.`;
+  if (alg === 'ra') {
+    const caidas = A.nodes.filter(x => x.caido).map(x => nombre(x.i));
+    if (caidas.length) return `${quieren.map(q => nombre(q.i)).join(', ')} ${quieren.length > 1 ? 'necesitan' : 'necesita'} el OK de <em>todas</em> las demás, y ${caidas.join(', ')} nunca va a responder. En Ricart-Agrawala cada réplica es un punto de falla: con n réplicas hay n puntos de falla.`;
+  }
+  if (alg === 'ring' && A.tokenPerdido) return 'El token se perdió al llegar a una réplica caída. Nadie puede entrar. Hay que detectar la pérdida y regenerar el token… cuidando que no aparezcan dos.';
+  return 'Nadie puede avanzar.';
+}
+
+function arender() {
+  const svg = $('asvg');
+  let s = '';
+  if (alg === 'ring') {
+    for (let i = 0; i < A.n; i++) { const [x1, y1] = pos(i), [x2, y2] = pos((i + 1) % A.n); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${css('--border')}" stroke-width="2"/>`; }
+  } else {
+    for (let i = 0; i < A.n; i++) for (let j = i + 1; j < A.n; j++) {
+      if (alg === 'central' && i !== 0) continue;
+      const [x1, y1] = pos(i), [x2, y2] = pos(j); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${css('--border')}" stroke-width="1" stroke-dasharray="3 4"/>`;
+    }
+  }
+  A.nodes.forEach(nd => {
+    const [x, y] = pos(nd.i);
+    const fill = nd.caido ? css('--code') : nd.estado === 'sc' ? css('--ok') : nd.estado === 'quiere' ? css('--b') : css('--a');
+    s += `<circle cx="${x}" cy="${y}" r="26" fill="${fill}" stroke="${nd.caido ? css('--bad') : 'none'}" stroke-width="3" ${nd.caido ? 'stroke-dasharray="5 4"' : ''}/>`;
+    s += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-weight="700" fill="#fff" style="fill:${nd.caido ? css('--muted') : '#fff'}">${nombre(nd.i)}</text>`;
+    let sub = nd.caido ? 'caída' : nd.estado === 'sc' ? 'en SC' : nd.estado === 'quiere' ? 'quiere' : '';
+    if (alg === 'ra' && !nd.caido) sub += (sub ? ' · ' : '') + 'reloj ' + nd.clock;
+    if (alg === 'central' && nd.i === 0) sub = (nd.caido ? 'caído' : 'coordinador') + (A.coord.fila.length && !nd.caido ? ` · fila: ${A.coord.fila.map(nombre).join(',')}` : '');
+    s += `<text x="${x}" y="${y + (y > 150 ? 44 : -34)}" text-anchor="middle" font-size="11" style="fill:${css('--muted')}">${sub}</text>`;
+    if (alg === 'ring' && A.holder === nd.i && !A.tokenPerdido) s += `<circle cx="${x + 20}" cy="${y - 20}" r="8" fill="${css('--c')}"/><text x="${x + 20}" y="${y - 16}" text-anchor="middle" font-size="10" fill="#fff" style="fill:#fff">T</text>`;
+  });
+  svg.innerHTML = s;
+  $('nodebtns').innerHTML = A.nodes.map(nd => {
+    const coordOnly = alg === 'central' && nd.i === 0;
+    return `<div class="row"><strong>${nombre(nd.i)}${coordOnly ? ' (coord.)' : ''}</strong>
+      <span class="row" style="gap:6px">
+        ${coordOnly ? '' : `<button onclick="pedir(${nd.i})" ${nd.caido || nd.estado !== 'idle' ? 'disabled' : ''}>Pedir SC</button>
+        <button onclick="salir(${nd.i})" ${nd.caido || nd.estado !== 'sc' ? 'disabled' : ''}>Salir</button>`}
+        <button class="danger" onclick="tirar(${nd.i})">${nd.caido ? 'Levantar' : 'Tirar'}</button>
+      </span></div>`;
+  }).join('');
+  $('smsg').textContent = A.msgs; $('sent').textContent = A.entradas;
+  $('sper').textContent = A.entradas ? (A.msgs / A.entradas).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—';
+  $('sq').textContent = A.cola.length;
+  $('alog').innerHTML = A.log.map(t => `<div>${t}</div>`).join('');
+  $('astep').disabled = !(hayTrabajo() || puedePasarToken());
+  const d = diagnostico(), r = $('ares');
+  if (d) { r.className = 'result bad'; r.innerHTML = '<strong>Sistema trabado.</strong> ' + d; }
+  else if (A.entradas && !A.cola.length && !A.nodes.some(x => x.estado !== 'idle')) {
+    r.className = 'result info';
+    const esperado = alg === 'central' ? '3 (pedido, OK y liberación)' : alg === 'ra' ? `2(n−1) = ${2 * (A.n - 1)}` : 'variable: depende de dónde esté el token';
+    r.innerHTML = `Mensajes por entrada en este algoritmo: <strong>${esperado}</strong>.`;
+  } else r.className = 'result';
+}
+
+$('astep').onclick = apaso;
+$('aauto').onclick = async () => {
+  auto = !auto; $('aauto').textContent = auto ? 'Pausar' : 'Reproducir';
+  while (auto && hayTrabajo()) { await apaso(); await sleep(200); }
+  auto = false; $('aauto').textContent = 'Reproducir';
+};
+$('areset').onclick = () => { auto = false; areset(); };
+$('nsel').onchange = () => { auto = false; areset(); };
+$('algtabs').onclick = e => {
+  if (!e.target.dataset.alg) return;
+  alg = e.target.dataset.alg; auto = false;
+  document.querySelectorAll('#algtabs button').forEach(b => b.classList.toggle('sel', b.dataset.alg === alg));
+  areset();
+};
+
+/* =========================================================
+   3. La factura duplicada
+   ========================================================= */
+const FSTEPS = [
+  { t: 0, txt: 'R2 adquiere el lock "facturación". Vence a los 10 s. Token 33.', act: s => { s.lock = { who: 'R2', hasta: 10, token: 33 }; s.bars.push(['R2', 0, 1, 'a', 'lock']); } },
+  { t: 1, txt: 'R2 empieza a calcular las facturas… y se congela: pausa del garbage collector de 15 s.', act: s => s.bars.push(['R2', 1, 16, 'muted', 'pausa GC']) },
+  { t: 10, txt: 'El lease vence. El servicio de locks considera libre "facturación". R2 no se entera: está congelada.', act: s => { s.lock = null; s.marks.push(['Locks', 10, 'vence']); } },
+  { t: 11, txt: 'R4 adquiere el lock. Token 34.', act: s => { s.lock = { who: 'R4', hasta: 21, token: 34 }; s.bars.push(['R4', 11, 13, 'b', 'calcula']); s.marks.push(['Locks', 11, 'R4 (34)']); } },
+  { t: 13, txt: 'R4 envía las facturas con el token 34. Facturación las acepta.', act: s => { s.ultimo = 34; s.enviadas.push('R4'); s.arrows.push(['R4', 13, 'ok', '34']); } },
+  { t: 16, txt: 'R2 se descongela. Para R2 no pasó el tiempo: sigue creyendo que tiene el lock.', act: s => s.bars.push(['R2', 16, 17, 'a', 'calcula']) },
+  { t: 17, txt: '', act: (s, fencing) => {
+      if (fencing && 33 <= s.ultimo) { s.arrows.push(['R2', 17, 'bad', '33']); s.rechazo = true; return 'R2 envía las facturas con el token 33. Facturación ya aceptó el 34: <strong>rechaza</strong> el envío.'; }
+      s.enviadas.push('R2'); s.arrows.push(['R2', 17, 'ok', '33']); return 'R2 envía las facturas con el token 33. Facturación las acepta.';
+    } },
+];
+let F;
+function freset() { F = { i: 0, bars: [], marks: [], arrows: [], enviadas: [], ultimo: 0, lock: null, logs: [] }; frender(); }
+function fstep() {
+  if (F.i >= FSTEPS.length) return;
+  const st = FSTEPS[F.i++];
+  const extra = st.act(F, $('fencing').checked);
+  F.logs.push(`t = ${st.t} s · ${st.txt || extra}`);
+  frender();
+}
+function frender() {
+  const rows = ['R2', 'R4', 'Locks', 'Facturación'], y = r => 40 + rows.indexOf(r) * 48, x = t => 110 + t * 25;
+  let s = '';
+  rows.forEach(r => { s += `<text x="8" y="${y(r) + 5}" font-weight="700" font-size="13">${r}</text><line x1="100" y1="${y(r)}" x2="${x(24)}" y2="${y(r)}" stroke="${css('--border')}" stroke-width="2"/>`; });
+  for (let t = 0; t <= 24; t += 2) s += `<text x="${x(t)}" y="232" font-size="10" text-anchor="middle" style="fill:${css('--muted')}">${t}s</text>`;
+  s += `<rect x="${x(0)}" y="${y('Locks') - 8}" width="${x(10) - x(0)}" height="16" rx="4" fill="${css('--a')}" opacity=".35"/><text x="${x(5)}" y="${y('Locks') + 4}" font-size="10" text-anchor="middle">lease R2 (33)</text>`;
+  if (F.i >= 4) s += `<rect x="${x(11)}" y="${y('Locks') - 8}" width="${x(21) - x(11)}" height="16" rx="4" fill="${css('--b')}" opacity=".35"/><text x="${x(16)}" y="${y('Locks') + 4}" font-size="10" text-anchor="middle">lease R4 (34)</text>`;
+  for (const [r, a, b, c, lbl] of F.bars) s += `<rect x="${x(a)}" y="${y(r) - 10}" width="${Math.max(6, x(b) - x(a))}" height="20" rx="5" fill="${css('--' + c)}" opacity=".85"/><text x="${(x(a) + x(b)) / 2}" y="${y(r) + 4}" font-size="10" text-anchor="middle" style="fill:#fff">${lbl}</text>`;
+  for (const [r, t, okb, tok] of F.arrows) {
+    const col = okb === 'ok' ? css('--ok') : css('--bad');
+    s += `<line x1="${x(t)}" y1="${y(r)}" x2="${x(t) + 20}" y2="${y('Facturación') - 8}" stroke="${col}" stroke-width="2"/><circle cx="${x(t) + 20}" cy="${y('Facturación')}" r="7" fill="${col}"/><text x="${x(t) + 32}" y="${y('Facturación') + 4}" font-size="11">${okb === 'ok' ? '✔' : '✖'} token ${tok}</text>`;
+  }
+  $('fsvg').innerHTML = s;
+  $('flog').innerHTML = F.logs.length ? F.logs.map(t => `<div>${t}</div>`).join('') : '<div>Apretá "Siguiente paso".</div>';
+  $('fstep').disabled = F.i >= FSTEPS.length;
+  const r = $('fres');
+  if (F.i < FSTEPS.length) { r.className = 'result'; return; }
+  if (F.enviadas.length === 2) { r.className = 'result bad'; r.innerHTML = '<strong>La banda recibió dos facturas.</strong> El lock con vencimiento garantiza que no quede tomado para siempre, pero no que el dueño se entere de que lo perdió. R2 no pudo hacer nada mal: estaba congelada. Activá el fencing token y repetí.'; }
+  else { r.className = 'result ok'; r.innerHTML = '<strong>Una sola factura.</strong> Cada vez que el servicio de locks otorga el lock entrega un número que siempre crece. Facturación recuerda el último que aceptó y rechaza cualquier envío con un número menor. La protección la hace el <em>recurso</em>, no el que tenía el lock.'; }
+}
+$('fstep').onclick = fstep; $('freset').onclick = freset; $('fencing').onchange = freset;
+
+// Inicio
+lreset(); buildDesafio(); areset(); freset();
+</script>
+</body>
+</html>

@@ -2,6 +2,12 @@
 
 > **Qué pasa en Entrada Crítica:** después de varios incidentes, el equipo decide **modelar** el flujo de compra antes de reescribirlo. Una red de Petri permite responder preguntas como "¿puede quedar algo trabado?" o "¿cuánto puede acumularse acá?" sin escribir una línea de código.
 
+> 🖱️ **Experiencia interactiva: [Redes de Petri](../interactivos/05-petri.html).** Dispará transiciones con un clic y recorré el grafo de alcance hasta encontrar los marcados muertos.
+>
+> - **5.1:** red «La vida de una butaca».
+> - **5.2:** red «El flujo de compra».
+> - **5.3:** red «Compras en grupo».
+
 ## Ejercicios
 
 **5.1 📝 La vida de una butaca.** Una butaca puede estar libre, reservada o vendida. Desde libre se puede reservar; una reserva puede pagarse (y queda vendida) o vencer (y vuelve a estar libre); una entrada vendida puede devolverse.
@@ -44,3 +50,21 @@ Entrada Crítica vende entradas corporativas que requieren la aprobación de **V
 3. Proponé un cambio en el proceso (no en el código) que lo evite.
 
 💬 ¿En qué otros procesos, fuera del software, usarías esta herramienta?
+
+## 💻 Ejercicio de programación: el explorador de alcance
+
+Este ejercicio es opcional. La idea es construir la herramienta que te dice si una red de Petri puede trabarse.
+
+**Qué hay que hacer**
+
+1. Representá una red de Petri con sus lugares, sus transiciones y un marcado inicial.
+2. Implementá un explorador que construya el grafo de alcance recorriendo todos los marcados posibles, y que informe:
+   - los marcados sin transiciones habilitadas;
+   - la secuencia de disparos que lleva a cada uno;
+   - la cota máxima de tokens de cada lugar.
+3. Cargá las redes de los ejercicios 5.2 y 5.3 y comprobá con tu programa lo que resolviste en papel.
+
+**Qué tenés que poder explicar**
+
+- Por qué tu explorador termina, y qué pasaría con una red no acotada.
+- Cómo distinguís un deadlock del estado final esperado.

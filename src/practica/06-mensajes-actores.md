@@ -4,6 +4,13 @@
 
 Por ahora, cada actor es un thread que recibe sus mensajes por un canal (su mailbox) y los procesa de a uno en un loop.
 
+> 🖱️ **Experiencia interactiva: [Mailboxes y actores](../interactivos/06-mensajes-actores.html).** Mirá viajar los mensajes entre actores que los procesan de a uno, y provocá race conditions entre mensajes, deadlocks y backpressure.
+>
+> - **6.1 c:** escenario «Una butaca, dos compradores».
+> - **6.4:** escenario «Backpressure».
+> - **6.5:** escenario «Esperando dentro del handler».
+> - **Extra:** escenario «Preguntar y después actuar».
+
 ## Ejercicios
 
 **6.1 📝 Diseñá los actores.** Proponé los actores de Entrada Crítica: por ejemplo Show, Sesión de compra, Pasarela, Emisor de entradas, Notificador.
@@ -52,3 +59,22 @@ Cada estudiante es un actor y tiene un sobre que funciona como mailbox. Solo se 
 
 - Implementen la venta de 10 butacas entre 6 compradores, con un actor Show.
 - Después, el actor Show "se cae": se le retira el estado. ¿Qué información se perdió? ¿Cómo la recuperarían?
+
+## 💻 Ejercicio de programación: actores a mano
+
+Reescribí la venta con actores, sin ningún lock. Cada actor es un thread que recibe mensajes por un canal y los procesa de a uno.
+
+**Qué hay que hacer**
+
+1. Implementá los actores **Show** (dueño de las butacas), **Sesión** (uno por comprador), **Pasarela** (simula el cobro, con demoras y fallas al azar) y **Emisor** (genera las entradas). Cada uno tiene su estado privado y un `enum` con los mensajes que acepta.
+2. Simulá 200 compradores pidiendo butacas al mismo tiempo, incluidas compras en grupo. Verificá al final que ninguna butaca quedó vendida dos veces.
+3. Agregá un **supervisor** que detecte cuando el Emisor termina con un `panic` (por ejemplo, ante un pedido corrupto) y lo vuelva a levantar.
+4. Conectá el Emisor con un Notificador de mails por un canal acotado (`sync_channel`) y mostrá qué pasa con la venta cuando el Notificador es lento.
+
+**Qué tenés que poder explicar**
+
+- Cómo se ven tus actores y sus mensajes, y qué estado tiene cada uno.
+- Si en algún lugar un actor espera bloqueado la respuesta de otro, y por qué eso no lleva a deadlock en tu diseño.
+- Qué se pierde cuando un actor muere y qué pasa con los mensajes que le llegan.
+
+**Pistas:** `std::sync::mpsc::{channel, sync_channel}`, `std::thread::spawn` y `JoinHandle::join` para detectar el `panic`.

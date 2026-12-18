@@ -4,6 +4,12 @@
 
 Las réplicas no comparten memoria: un lock del sistema operativo ya no sirve.
 
+> 🖱️ **Experiencia interactiva: [Una sola vez](../interactivos/08-exclusion-distribuida.html).** Seguí los relojes de Lamport en un diagrama espacio-tiempo, compará los tres algoritmos y tirá réplicas para ver cuál se traba.
+>
+> - **8.2 y 8.3:** pestaña «Tres algoritmos».
+> - **8.4:** pestaña «Relojes de Lamport».
+> - **8.5:** pestaña «La factura duplicada».
+
 ## Ejercicios
 
 **8.1 📝 ¿Hace falta exclusión mutua?** Para cada tarea programada, indicá qué pasa si la corren las 5 réplicas a la vez y si hace falta exclusión mutua, o si alcanza con que la operación sea **idempotente** (que hacerla varias veces dé el mismo resultado que hacerla una).
@@ -65,3 +71,23 @@ Los estudiantes forman un anillo y se pasan un objeto (el token). Solo quien tie
 
 - ¿Cuánto espera quien quiere escribir si el anillo es de 30 personas?
 - El docente le saca el token a alguien sin avisar. ¿Cómo se dan cuenta? ¿Cómo evitan que, al regenerarlo, aparezcan dos tokens?
+
+## 💻 Ejercicio de programación: el cierre de caja distribuido
+
+Varias réplicas de Entrada Crítica, cada una en su propio proceso, comparten una tarea que solo una puede ejecutar a la vez: el cierre de caja.
+
+**Qué hay que hacer**
+
+1. Levantá entre 3 y 5 procesos réplica que se comuniquen por TCP. Cada uno quiere ejecutar el cierre de caja cada cierto tiempo.
+2. Implementá la exclusión mutua con **uno** de los tres algoritmos vistos: centralizado, distribuido (Ricart-Agrawala) o token ring.
+3. Usá relojes de Lamport en los mensajes y registrá cada evento con su timestamp, para poder reconstruir el orden después.
+4. El cierre de caja envía un resumen a un proceso **Facturación**. Agregá un *fencing token* para que Facturación rechace los envíos de una réplica que perdió el permiso.
+5. Matá una réplica en distintos momentos y documentá qué pasa.
+
+**Qué tenés que poder explicar**
+
+- Por qué elegiste ese algoritmo y cuántos mensajes usa por entrada a la sección crítica.
+- Cómo detectás que otra réplica se cayó, qué timeout usaste y qué pasa si es demasiado corto o demasiado largo.
+- Si en tu implementación pueden quedar dos réplicas en la sección crítica al mismo tiempo, con un escenario o un argumento.
+
+**Pistas:** `std::net` o `tokio`, `serde` para serializar los mensajes.

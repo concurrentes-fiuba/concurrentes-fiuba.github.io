@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avisar a todos</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+.small { font-size: .85rem; color: var(--muted); }
+.big { font-size: 1.6rem; font-weight: 700; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+.result.ok { background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { background: var(--bad-soft); border-left: 4px solid var(--bad); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+svg { width: 100%; height: auto; display: block; touch-action: manipulation; }
+.edge { stroke: var(--border); stroke-width: 2; }
+.edge.tree { stroke: var(--a); stroke-width: 4; opacity: .55; }
+.nd circle { fill: var(--code); stroke: var(--muted); stroke-width: 2; cursor: pointer; transition: fill .3s; }
+.nd.inf circle { fill: var(--ok); stroke: var(--ok); }
+.nd.ini circle { stroke: var(--hl); stroke-width: 5; }
+.nd.dead circle { fill: var(--bg); stroke: var(--bad); stroke-dasharray: 4 3; }
+.nd text { fill: var(--text); font: 600 11px system-ui, sans-serif; pointer-events: none; }
+.nd.inf text { fill: #fff; }
+.nd .x { stroke: var(--bad); stroke-width: 3; pointer-events: none; }
+.m { r: 6; }
+.m.nuevo { fill: var(--a); }
+.m.dup { fill: var(--muted); }
+.m.perdido { fill: var(--bad); }
+.counters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.counter { background: var(--code); border-radius: 10px; padding: 10px; }
+.counter .big { display: block; }
+.logros div { padding: 4px 0; }
+.logros .done { color: var(--ok); font-weight: 600; }
+.hist { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin-top: 8px; }
+.hist div { flex: 1; background: var(--a); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+.hist span { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: .7rem; color: var(--muted); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/11-ambientes.html" style="color:var(--muted)">← Volver a la guía de la clase 11</a></p>
+  <h1>Avisar a todos</h1>
+  <p class="sub">Práctica · Clase 11 · Entrada Crítica. Se agotó el Campo y hay que avisarles a los nodos de borde de todo el país. Cada nodo solo conoce a sus vecinos.</p>
+
+  <div class="tabs" id="stratTabs">
+    <button data-s="flood" class="sel">Flooding</button>
+    <button data-s="tree">Árbol generador</button>
+    <button data-s="gossip">Gossip</button>
+  </div>
+  <p id="stratDesc"></p>
+
+  <div class="grid2">
+    <div class="panel" style="margin:0">
+      <div class="row" style="margin-bottom:8px">
+        <span class="small">Al hacer clic en un nodo:</span>
+        <button data-tool="ini" class="sel" id="toolIni">Elegirlo como iniciador</button>
+        <button data-tool="kill" id="toolKill">Tirarlo / levantarlo</button>
+      </div>
+      <svg id="graph" viewBox="0 0 500 500" aria-label="Grafo de nodos de borde"></svg>
+      <div class="legend" style="margin-top:6px">
+        <span><i style="background:var(--a)"></i>mensaje que informa</span>
+        <span><i style="background:var(--muted)"></i>duplicado</span>
+        <span><i style="background:var(--bad)"></i>perdido (nodo caído)</span>
+      </div>
+    </div>
+    <div class="panel" style="margin:0">
+      <div class="row">
+        <button class="pa" id="bStep">Siguiente ronda</button>
+        <button id="bPlay">Reproducir</button>
+        <button id="bReset">Reiniciar aviso</button>
+      </div>
+      <div class="counters" style="margin-top:12px">
+        <div class="counter"><span class="small">Ronda</span><span class="big" id="cRonda">0</span></div>
+        <div class="counter"><span class="small">Mensajes</span><span class="big" id="cMsg">0</span></div>
+        <div class="counter"><span class="small">Duplicados</span><span class="big" id="cDup">0</span></div>
+        <div class="counter"><span class="small">Informados</span><span class="big" id="cInf">0</span></div>
+      </div>
+      <div id="status"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="bTree">Reconstruir el árbol con los nodos vivos</button>
+        <button id="bRevive">Levantar todos</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="gossipPanel" style="margin-top:16px; display:none">
+    <h2>¿Qué tan variable es gossip?</h2>
+    <p>Gossip depende del azar. Corré muchas veces el mismo aviso y mirá cuántas rondas hacen falta.</p>
+    <button id="bMany">Correr 200 veces</button>
+    <div id="manyOut"></div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="panel" style="margin:0">
+      <h2>Resultados</h2>
+      <table id="results"><tr><th>Estrategia</th><th>Caídos</th><th>Mensajes</th><th>Rondas</th><th>¿Llegó a todos los vivos?</th></tr></table>
+      <p class="small" id="formula" style="margin-top:8px"></p>
+    </div>
+    <div class="panel" style="margin:0">
+      <h2>Desafíos</h2>
+      <div class="logros" id="logros"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Para pensar</h2>
+    <ul>
+      <li>Flooding manda muchos mensajes repetidos. ¿Qué compra Entrada Crítica a cambio de ese desperdicio?</li>
+      <li>El árbol es óptimo en mensajes, pero lo armamos cuando todos estaban vivos. ¿Cada cuánto habría que reconstruirlo, y cuánto cuesta hacerlo?</li>
+      <li>Gossip no garantiza llegar a todos, y sin embargo es muy usado en sistemas grandes. ¿Por qué?</li>
+      <li>Para "El Campo está agotado", "Se suspendió el show" y "Se cambió el logo de la banda", ¿qué estrategia usarías en cada caso?</li>
+    </ul>
+  </div>
+</main>
+
+<script id="logica">
+const NODOS = [
+  ['BA', 330, 300], ['LP', 395, 330], ['MDP', 400, 420], ['BB', 250, 430], ['ROS', 290, 225], ['SF', 285, 160],
+  ['PAR', 350, 165], ['CBA', 190, 190], ['SL', 130, 260], ['MDZ', 55, 240], ['TUC', 170, 85], ['SAL', 140, 30],
+  ['RES', 330, 75], ['POS', 440, 95], ['NQN', 95, 380], ['BRC', 55, 460],
+];
+const ARISTAS = [
+  [0, 1], [1, 2], [0, 2], [0, 3], [2, 3], [0, 4], [4, 5], [5, 6], [4, 6], [4, 7], [5, 7], [7, 8], [8, 9],
+  [7, 10], [10, 11], [7, 9], [10, 12], [12, 13], [6, 12], [6, 13], [3, 14], [14, 15], [9, 14], [9, 15], [8, 3],
+];
+const N = NODOS.length;
+const VEC = Array.from({ length: N }, () => []);
+ARISTAS.forEach(([a, b]) => { VEC[a].push(b); VEC[b].push(a); });
+
+function arbolBFS(raiz, caidos) {
+  const vis = new Set([raiz]), cola = [raiz], aristas = [];
+  while (cola.length) {
+    const u = cola.shift();
+    for (const v of VEC[u]) if (!vis.has(v) && !caidos.has(v)) { vis.add(v); cola.push(v); aristas.push([u, v]); }
+  }
+  return aristas;
+}
+
+function adyacencia(estrategia, arbol) {
+  if (estrategia !== 'tree') return VEC;
+  const ady = Array.from({ length: N }, () => []);
+  arbol.forEach(([a, b]) => { ady[a].push(b); ady[b].push(a); });
+  return ady;
+}
+
+function nuevoAviso(ini) {
+  return { ronda: 0, informados: new Set([ini]), frontera: [{ n: ini, de: null }], msgs: 0, dups: 0, fin: false };
+}
+
+// Ejecuta una ronda. Devuelve los mensajes enviados en ella.
+function ronda(av, estrategia, caidos, arbol, rng) {
+  const enviados = [];
+  if (estrategia === 'gossip') {
+    for (const u of [...av.informados]) {
+      if (caidos.has(u)) continue;
+      let v; do { v = Math.floor(rng() * N); } while (v === u);
+      enviados.push({ de: u, a: v });
+    }
+  } else {
+    const ady = adyacencia(estrategia, arbol);
+    for (const f of av.frontera) for (const v of ady[f.n]) if (v !== f.de) enviados.push({ de: f.n, a: v });
+  }
+  const sig = [];
+  for (const m of enviados) {
+    av.msgs++;
+    if (caidos.has(m.a)) m.tipo = 'perdido';
+    else if (av.informados.has(m.a)) { m.tipo = 'dup'; av.dups++; }
+    else { m.tipo = 'nuevo'; av.informados.add(m.a); sig.push({ n: m.a, de: m.de }); }
+  }
+  av.frontera = sig;
+  av.ronda++;
+  const vivos = N - caidos.size;
+  if (estrategia === 'gossip') av.fin = av.informados.size >= vivos || av.ronda >= 60;
+  else av.fin = sig.length === 0;
+  return enviados;
+}
+
+function correr(estrategia, ini, caidos, arbol, rng) {
+  const av = nuevoAviso(ini);
+  while (!av.fin) ronda(av, estrategia, caidos, arbol, rng);
+  return av;
+}
+
+function alcanzables(estrategia, ini, caidos, arbol) {
+  const ady = adyacencia(estrategia, arbol);
+  const vis = new Set([ini]), cola = [ini];
+  while (cola.length) { const u = cola.shift(); for (const v of ady[u]) if (!vis.has(v) && !caidos.has(v)) { vis.add(v); cola.push(v); } }
+  return vis.size;
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NOMBRE_S = { flood: 'Flooding', tree: 'Árbol', gossip: 'Gossip' };
+const DESC = {
+  flood: 'Flooding: la primera vez que un nodo recibe el aviso, se lo reenvía a todos sus vecinos menos a quien se lo mandó. No necesita conocer nada de la red.',
+  tree: 'Árbol generador: ya existe un árbol (las aristas resaltadas) y el aviso viaja solo por él. Es lo más barato, pero el árbol se armó con la red de antes.',
+  gossip: 'Gossip: en cada ronda, cada nodo que ya sabe la noticia se la cuenta a un nodo cualquiera elegido al azar (línea punteada), aunque no sea su vecino directo.',
+};
+
+let estrategia = 'flood', herramienta = 'ini', ini = 0, caidos = new Set(), arbol = arbolBFS(0, new Set());
+let av, animando = false, timer = null, enVuelo = [], logros = {};
+
+function reiniciarAviso() { stop(); av = nuevoAviso(ini); enVuelo = []; render(); }
+
+function render() {
+  const treeSet = new Set(arbol.map(([a, b]) => a + '-' + b).concat(arbol.map(([a, b]) => b + '-' + a)));
+  let h = '';
+  ARISTAS.forEach(([a, b]) => {
+    const [, x1, y1] = NODOS[a], [, x2, y2] = NODOS[b];
+    const t = estrategia === 'tree' && treeSet.has(a + '-' + b);
+    h += `<line class="edge ${t ? 'tree' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  });
+  enVuelo.forEach(m => {
+    if (estrategia === 'gossip') {
+      const [, x1, y1] = NODOS[m.de], [, x2, y2] = NODOS[m.a];
+      h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+    }
+  });
+  NODOS.forEach(([nom, x, y], i) => {
+    const cls = [caidos.has(i) ? 'dead' : '', av.informados.has(i) && !caidos.has(i) ? 'inf' : '', i === ini ? 'ini' : ''].join(' ');
+    h += `<g class="nd ${cls}" data-i="${i}"><circle cx="${x}" cy="${y}" r="19"/><text x="${x}" y="${y + 4}" text-anchor="middle">${nom}</text>
+      ${caidos.has(i) ? `<path class="x" d="M${x - 9} ${y - 9} L${x + 9} ${y + 9} M${x + 9} ${y - 9} L${x - 9} ${y + 9}"/>` : ''}</g>`;
+  });
+  h += '<g id="msgs"></g>';
+  $('graph').innerHTML = h;
+  const vivos = N - caidos.size, inf = [...av.informados].filter(i => !caidos.has(i)).length;
+  $('cRonda').textContent = av.ronda; $('cMsg').textContent = av.msgs; $('cDup').textContent = av.dups;
+  $('cInf').textContent = `${inf} / ${vivos}`;
+  $('status').innerHTML = av.fin ? (inf === vivos
+    ? `<div class="result ok">El aviso llegó a los ${vivos} nodos vivos con ${av.msgs} mensajes en ${av.ronda} rondas.</div>`
+    : `<div class="result bad">El aviso terminó y <strong>${vivos - inf}</strong> nodos vivos nunca se enteraron.</div>`) : '';
+  $('bStep').disabled = av.fin || animando;
+  renderLogros();
+}
+
+function animar(msgs) {
+  return new Promise(res => {
+    const t0 = performance.now(), dur = 650;
+    (function frame(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      $('msgs').innerHTML = msgs.map(m => {
+        const [, x1, y1] = NODOS[m.de], [, x2, y2] = NODOS[m.a];
+        return `<circle class="m ${t > .9 ? m.tipo : 'nuevo'}" cx="${x1 + (x2 - x1) * t}" cy="${y1 + (y2 - y1) * t}" r="6"/>`;
+      }).join('');
+      t < 1 ? requestAnimationFrame(frame) : res();
+    })(t0);
+  });
+}
+
+async function paso() {
+  if (animando || av.fin) return;
+  animando = true;
+  const antes = new Set(av.informados);
+  const copia = { ...av, informados: antes };
+  const msgs = ronda(av, estrategia, caidos, arbol, Math.random);
+  enVuelo = msgs;
+  // dibujar con el estado previo y animar
+  const nuevo = av; av = copia; render(); av = nuevo;
+  await animar(msgs);
+  await sleep(150);
+  enVuelo = []; animando = false;
+  if (av.fin) registrar();
+  render();
+}
+
+function registrar() {
+  const vivos = N - caidos.size, inf = [...av.informados].filter(i => !caidos.has(i)).length;
+  const fila = document.createElement('tr');
+  fila.innerHTML = `<td>${NOMBRE_S[estrategia]}</td><td>${caidos.size}</td><td>${av.msgs}</td><td>${av.ronda}</td><td style="color:${inf === vivos ? 'var(--ok)' : 'var(--bad)'}">${inf === vivos ? 'Sí' : 'No: faltaron ' + (vivos - inf)}</td>`;
+  $('results').appendChild(fila);
+  if (!caidos.size && estrategia === 'flood') logros.flood = av.msgs;
+  if (!caidos.size && estrategia === 'tree') logros.tree = av.msgs;
+  if (logros.flood && logros.tree) $('formula').innerHTML = `Con ${N} nodos y ${ARISTAS.length} enlaces: flooding envió ${logros.flood} = 2·${ARISTAS.length} − (${N} − 1) mensajes y el árbol ${logros.tree} = ${N} − 1.`;
+  if (estrategia === 'tree' && caidos.size === 1 && inf < vivos && alcanzables('flood', ini, caidos, arbol) === vivos) logros.cortar = true;
+  if (estrategia === 'flood' && inf < vivos) logros.particion = true;
+  if (estrategia === 'gossip' && caidos.size === 0) logros.gossip = true;
+}
+
+function renderLogros() {
+  const L = [
+    [logros.flood && logros.tree, 'Con todos los nodos vivos, corré flooding y árbol y compará la cantidad de mensajes.'],
+    [logros.cortar, 'Tirá un solo nodo de modo que el árbol deje sin aviso a algún nodo vivo, pero flooding siga llegando a todos. Corré el árbol para comprobarlo.'],
+    [logros.particion, 'Tirá nodos hasta que ni flooding llegue a todos los vivos. ¿Qué le pasó a la red?'],
+    [logros.gossip, 'Corré gossip con todos vivos y compará sus mensajes y rondas con flooding.'],
+  ];
+  $('logros').innerHTML = L.map(([d, t]) => `<div class="${d ? 'done' : ''}">${d ? '✔' : '○'} ${t}</div>`).join('');
+}
+
+function stop() { clearInterval(timer); timer = null; $('bPlay').textContent = 'Reproducir'; }
+
+$('graph').addEventListener('click', e => {
+  const g = e.target.closest('.nd'); if (!g || animando) return;
+  const i = +g.dataset.i;
+  if (herramienta === 'ini') { if (caidos.has(i)) return; ini = i; }
+  else { if (i === ini) return; caidos.has(i) ? caidos.delete(i) : caidos.add(i); }
+  reiniciarAviso();
+});
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+  herramienta = b.dataset.tool;
+  document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('sel', x === b));
+});
+$('stratTabs').addEventListener('click', e => {
+  if (!e.target.dataset.s) return;
+  estrategia = e.target.dataset.s;
+  document.querySelectorAll('#stratTabs button').forEach(b => b.classList.toggle('sel', b === e.target));
+  $('stratDesc').textContent = DESC[estrategia];
+  $('gossipPanel').style.display = estrategia === 'gossip' ? 'block' : 'none';
+  reiniciarAviso();
+});
+$('bStep').onclick = paso;
+$('bReset').onclick = reiniciarAviso;
+$('bPlay').onclick = () => {
+  if (timer) return stop();
+  if (av.fin) reiniciarAviso();
+  $('bPlay').textContent = 'Pausa';
+  timer = setInterval(() => { if (av.fin) stop(); else paso(); }, 950);
+};
+$('bTree').onclick = () => { arbol = arbolBFS(ini, caidos); reiniciarAviso(); };
+$('bRevive').onclick = () => { caidos = new Set(); reiniciarAviso(); };
+$('bMany').onclick = () => {
+  const rs = [], ms = [];
+  let fallos = 0;
+  for (let k = 0; k < 200; k++) {
+    const r = correr('gossip', ini, caidos, arbol, Math.random);
+    rs.push(r.ronda); ms.push(r.msgs);
+    if (r.informados.size < N - caidos.size) fallos++;
+  }
+  const min = Math.min(...rs), max = Math.max(...rs), prom = rs.reduce((a, b) => a + b) / rs.length;
+  const pm = ms.reduce((a, b) => a + b) / ms.length;
+  const cuenta = {}; rs.forEach(r => cuenta[r] = (cuenta[r] || 0) + 1);
+  const top = Math.max(...Object.values(cuenta));
+  let hist = '';
+  for (let r = min; r <= max; r++) hist += `<div style="height:${(cuenta[r] || 0) / top * 100}%"><span>${r}</span></div>`;
+  const fl = correr('flood', ini, caidos, arbol, Math.random);
+  $('manyOut').innerHTML = `<p style="margin-top:10px">Rondas: mínimo <strong>${min}</strong>, promedio <strong>${prom.toFixed(1).replace('.', ',')}</strong>, máximo <strong>${max}</strong>. Mensajes en promedio: <strong>${Math.round(pm)}</strong>.
+    Flooding, con la misma red: <strong>${fl.ronda}</strong> rondas y <strong>${fl.msgs}</strong> mensajes, siempre igual.</p>
+    <div class="hist">${hist}</div><p class="small" style="margin-top:24px">Cantidad de corridas según las rondas que tardaron.${fallos ? ` En ${fallos} corridas no llegó a todos antes del límite de 60 rondas.` : ''}</p>`;
+};
+
+$('stratDesc').textContent = DESC[estrategia];
+reiniciarAviso();
+</script>
+</body>
+</html>

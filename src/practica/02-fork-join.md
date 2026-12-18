@@ -2,6 +2,12 @@
 
 > **Qué pasa en Entrada Crítica:** terminó la venta. Ahora hay que generar el PDF con QR de cada entrada, calcular la recaudación por sector y buscar posibles revendedores. Todo eso es mucho cómputo, pero con datos que ya no cambian.
 
+> 🖱️ **Experiencia interactiva: [Repartí el estadio](../interactivos/02-fork-join.html).** Asigná sectores a núcleos, ajustá qué tan chico partir el trabajo, mirá el work stealing en acción y chocá con la ley de Amdahl.
+>
+> - **2.1:** pestaña «Amdahl».
+> - **2.3:** pestaña «¿Qué tan chico partir?».
+> - **Puzzle:** pestañas «Asignar sectores a núcleos» y «Work stealing».
+
 ## Ejercicios
 
 **2.1 📝 ¿Vale la pena comprar más núcleos?** Generar cada PDF lleva 50 ms de CPU. Al final hay que armar un único archivo comprimido con todas las entradas, paso que es secuencial y tarda 100 s.
@@ -43,3 +49,24 @@ Hay 4 workers y hay que generar las entradas de los 4 sectores (Campo 20.000, Pl
 3. **Work stealing en el aula:** cada estudiante es un worker con un mazo de cartas-tarea. Cuando se queda sin cartas, puede robarle la mitad del mazo a otro. Comparar el tiempo total con un reparto fijo.
 
 💬 ¿Por qué generar las entradas en paralelo no tiene el problema de la butaca vendida dos veces de la clase 1? ¿Qué condición tienen que cumplir las tareas para que fork-join sea correcto sin agregar nada? En la clase 3 vamos a ver qué hacer cuando esa condición no se cumple.
+
+## 💻 Ejercicio de programación: el reporte de ventas
+
+Después de la venta hay que procesar el registro completo de ventas.
+
+**Qué hay que hacer**
+
+1. Escribí un generador que produzca un archivo JSONL de **al menos 4 GB** con ventas ficticias: comprador, sector, butaca, monto y hora.
+2. Con `rayon`, calculá en un solo recorrido:
+   - la recaudación por sector;
+   - los 10 compradores que más gastaron;
+   - los compradores que superaron el límite de 4 entradas.
+3. Ejecutalo con 1, 2, 4 y 8 threads (configurando el pool de `rayon`) y medí el tiempo total, el tiempo de lectura y el uso de memoria.
+
+**Qué tenés que poder explicar**
+
+- Cómo partiste el trabajo y cómo combinás los resultados parciales, y por qué el resultado no depende del orden en que terminan las tareas.
+- Por qué el speedup no es lineal: qué parte del proceso es secuencial y qué dice la ley de Amdahl con tus números.
+- Qué cambio en tu código introduciría una race condition o arruinaría el rendimiento.
+
+**Pistas:** `rayon` (`par_bridge`, `fold` y `reduce`), `serde_json`.

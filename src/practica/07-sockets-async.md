@@ -2,6 +2,13 @@
 
 > **Qué pasa en Entrada Crítica:** hasta ahora todo pasaba dentro de un mismo proceso. Pero los compradores están en sus casas: la web y la app se conectan al servidor **por la red**. A las 9:30 ya hay 300.000 personas en la "sala de espera", cada una con una conexión abierta que recibe "faltan X minutos". Casi todo el tiempo esas conexiones no hacen nada: esperan.
 
+> 🖱️ **Experiencia interactiva: [Sockets y async](../interactivos/07-sockets-async.html).** Separá mensajes en un flujo de bytes, compará threads con tareas y congelá un event loop con una tarea que bloquea.
+>
+> - **7.1 b:** pestaña «El flujo TCP».
+> - **7.3:** pestaña «Threads o tareas».
+> - **7.5:** pestaña «El event loop».
+> - **Extra:** pestaña «Entre dos .await».
+
 ## Ejercicios
 
 **7.1 📝 El protocolo de la sala de espera.** El cliente y el servidor se comunican por un socket TCP.
@@ -104,3 +111,22 @@ Un restaurante tiene 12 mesas. Cada mesa es una conexión: pide, espera la comid
 - **Versión 3:** el mozo de la versión 2 se pone a cocinar un plato él mismo (trabajo de CPU sin `await`). ¿Qué les pasa a las demás mesas?
 
 💬 ¿Qué representan la cocina, el mozo y el "levantar la mano" en un runtime async?
+
+## 💻 Ejercicio de programación: la sala de espera
+
+Construí el servidor al que se conectan los compradores, y comprobá cuántas conexiones soporta.
+
+**Qué hay que hacer**
+
+1. Diseñá un protocolo de texto sobre TCP para la sala de espera: entrar a la fila, informar la posición, avisar que es tu turno, comprar y responder el resultado. Definí cómo se delimitan los mensajes.
+2. Implementá dos versiones del servidor: una con un thread por conexión (`std::net`) y otra con `tokio`.
+3. Escribí un cliente generador de carga que abra miles de conexiones simultáneas. Medí la memoria y la cantidad de conexiones que soporta cada versión.
+4. Al comprar, el servidor consulta tres servicios externos simulados (antifraude, precio y pago) con demoras distintas. Hacé en paralelo las consultas que no dependen entre sí, y poné un timeout al pago.
+
+**Qué tenés que poder explicar**
+
+- Cómo delimitás los mensajes, y qué pasa si una lectura trae un mensaje y medio.
+- Si se corta la conexión a mitad de una compra, en qué estado quedan el servidor y el cliente, y cómo sabe el cliente si compró.
+- Por qué la versión async soporta más conexiones, y qué pasaría si dentro de una tarea hicieras trabajo pesado de CPU o un `sleep` bloqueante.
+
+**Pistas:** `tokio` (`TcpListener`, `BufReader::lines`, `join!`, `time::timeout`).

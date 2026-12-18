@@ -14,6 +14,12 @@ comprar(cliente, butaca):
 
 Cada línea se considera una instrucción atómica.
 
+> 🖱️ **Experiencia interactiva: [El scheduler malicioso](../interactivos/01-scheduler.html).** Elegí qué proceso avanza en cada paso, compará con lo que hace el scheduler del sistema operativo y recorré todos los intercalados posibles.
+>
+> - **1.1:** escenario «La butaca vendida dos veces», modos 1 y 3.
+> - **1.2:** escenario «El contador que miente».
+> - **Actividad:** modo «Vos sos el scheduler».
+
 ## Ejercicios
 
 **1.1 📝 Encontrá la sobreventa.** Ana y Beto compran la misma butaca al mismo tiempo.
@@ -51,3 +57,21 @@ Dos estudiantes son Ana y Beto. Cada uno tiene 4 tarjetas con sus instrucciones.
 - Ronda 1: el scheduler gana si logra la sobreventa.
 - Ronda 2: el scheduler gana si logra que **todo salga bien**.
 - Para discutir: ¿cuál de las dos rondas representa lo que hace el sistema operativo? ¿Podemos confiar en que "casi nunca" pase lo de la ronda 1?
+
+## 💻 Ejercicio de programación: la boletería en Rust
+
+Reproducí en Rust los dos problemas de esta clase y comprobá qué te deja hacer el compilador y qué no.
+
+**Qué hay que hacer**
+
+1. Modelá la sala como un vector de butacas compartido entre threads (`Arc<Mutex<Vec<Estado>>>`). Lanzá 8 threads que intenten comprar butacas al azar con la lógica de la clase: primero leen el estado y, **en otra sección crítica**, lo escriben. Simulá el cobro con un `sleep` corto entre ambas.
+2. Contá cuántas butacas quedaron vendidas a más de un comprador. Ejecutalo varias veces y registrá los resultados.
+3. Implementá el contador de ventas con un `AtomicUsize` usando `load` y `store` por separado, y después con `fetch_add`. Compará el valor final en cada caso.
+4. Intentá escribir una versión con un `Vec` compartido **sin** `Mutex` entre varios threads. Guardá el error del compilador.
+5. Corregí la compra para que no haya sobreventa.
+
+**Qué tenés que poder explicar**
+
+- Por qué el compilador rechazó el punto 4 y aceptó el punto 1, si los dos tienen un error de concurrencia.
+- La diferencia entre *data race* y *race condition*, señalando cada una en tu código.
+- Qué intercalado concreto produce la sobreventa en tu programa.

@@ -2,6 +2,12 @@
 
 > **Qué pasa en Entrada Crítica:** el sitio no puede atender a 300.000 personas comprando a la vez, la pasarela de pago tiene un límite de transacciones simultáneas, y la emisión de entradas es más lenta que la venta. No alcanza con exclusión mutua: hay que **coordinar**.
 
+> 🖱️ **Experiencia interactiva: [Coordinar sin trabarse](../interactivos/04-sincronizacion.html).** Manejá un semáforo con fichas, equilibrá productores y consumidores, encontrá el bug del `if` y sincronizá la apertura de la venta.
+>
+> - **4.1 d:** pestaña «Apertura a las 10:00».
+> - **4.2:** pestaña «El semáforo de la pasarela».
+> - **4.4:** pestañas «La cola de emisión» y «¿if o while?».
+
 ## Ejercicios
 
 **4.1 📝 Elegí la herramienta.** Para cada situación, elegí el mecanismo más adecuado (semáforo contador, mutex, lock de lectura/escritura, barrera, productor-consumidor con buffer acotado, variable de condición) y justificá.
@@ -58,3 +64,21 @@ El estacionamiento tiene 5 lugares. Sobre la mesa hay 5 fichas (el semáforo). C
 
 - Variante 1: hay 2 lugares para autos con discapacidad. ¿Cuántos semáforos hacen falta?
 - Variante 2: un micro ocupa 3 lugares. ¿Qué le puede pasar al micro si entran autos todo el tiempo?
+
+## 💻 Ejercicio de programación: coordinar la venta
+
+Construí tres mecanismos de coordinación de Entrada Crítica usando solo `Mutex`, `Condvar` y `Barrier`, sin canales.
+
+**Qué hay que hacer**
+
+1. **La pasarela:** la biblioteca estándar de Rust no tiene semáforos. Implementá uno con `Mutex` y `Condvar`, y usalo para que nunca haya más de 5 cobros simultáneos.
+2. **La cola de emisión:** implementá un buffer acotado con `Mutex` y dos `Condvar` (`no_llena` y `no_vacia`). Varios threads de venta encolan pedidos y varios workers generan las entradas (simulá el PDF con un `sleep`). Mostrá qué pasa cuando las ventas son más rápidas que la emisión.
+3. **La apertura de las 10:00:** cuatro servidores cargan el mapa de la sala con tiempos distintos y ninguno puede empezar a vender hasta que todos terminaron. Resolvelo con `std::sync::Barrier`.
+
+**Qué tenés que poder explicar**
+
+- Qué condición espera cada `Condvar` de tu solución y por qué la verificás con `while` y no con `if`.
+- Qué invariante mantiene tu semáforo, y qué pasaría si `signal` despertara a todos los que esperan.
+- Si tu solución puede llegar a deadlock o a starvation, con un argumento.
+
+**Pistas:** `std::sync::{Mutex, Condvar, Barrier}`, `Condvar::wait_while`.

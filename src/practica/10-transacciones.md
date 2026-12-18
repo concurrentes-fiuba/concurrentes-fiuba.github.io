@@ -2,6 +2,12 @@
 
 > **Qué pasa en Entrada Crítica:** comprar una entrada ya no es una sola operación. Hay que **reservar la butaca** (servicio Sala), **cobrar** (servicio Pagos, externo), **emitir la entrada** (servicio Emisión) y **sumar puntos** (servicio Fidelidad). Si algo falla a mitad de camino, el cliente puede quedar cobrado y sin entrada. La transacción da **seguridad**: o se hace todo, o no se hace nada.
 
+> 🖱️ **Experiencia interactiva: [Todo o nada](../interactivos/10-transacciones.html).** Hacé fallar a cualquiera en un two-phase commit, armá schedules y mirá su grafo de precedencia, y compensá una saga.
+>
+> - **10.2:** pestaña «Two-phase commit».
+> - **10.3:** pestaña «Saga».
+> - **10.4:** pestaña «¿Es serializable?».
+
 ## Ejercicios
 
 **10.1 📝 ¿Qué propiedad se rompió?** Para cada incidente, indicá qué propiedad ACID (atomicidad, consistencia, aislamiento, durabilidad) se violó.
@@ -59,3 +65,20 @@ a. Dibujá el grafo *wait-for* de cada servidor. ¿Alguno ve un ciclo?
 b. Uní los dos grafos. ¿Qué aparece?
 
 c. ¿Por qué un servidor coordinador que junta los grafos podría detectar un deadlock que no existe?
+
+## 💻 Ejercicio de programación: todo o nada
+
+Una compra involucra tres servicios independientes, y tiene que completarse en todos o en ninguno.
+
+**Qué hay que hacer**
+
+1. Levantá cuatro procesos: **Compras** (coordinador), **Sala** (reserva la butaca), **Pagos** (cobra) y **Fidelidad** (suma puntos). Cada participante puede aceptar o rechazar su parte.
+2. Implementá *two-phase commit* entre ellos. Cada proceso guarda en un archivo de log lo necesario para recuperarse después de una caída.
+3. Agregá opciones para hacer caer a cada proceso en distintos momentos del protocolo. Comprobá que, al volver, todos llegan a la misma decisión.
+4. Implementá la misma compra como una **saga**, con compensaciones, y compará qué ve otro usuario mientras la operación está en curso.
+
+**Qué tenés que poder explicar**
+
+- En qué estado quedan los participantes si el coordinador se cae entre la votación y la decisión, y cómo se recupera tu sistema cuando vuelve.
+- Qué información guarda cada log y en qué momento.
+- Qué operación de tu sistema no se puede deshacer, y dónde la ubicaste en el protocolo para que eso no sea un problema.

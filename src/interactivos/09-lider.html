@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un solo escritor</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --c: #8a55c9; --gold: #c9a227;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --c: #b48cf0; --gold: #e8c547;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --c: #b48cf0; --gold: #e8c547;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button, select { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 6px 12px; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .grid2, .halves { grid-template-columns: 1fr; } }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.info { display: block; background: var(--code); border-left: 4px solid var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+.hidden { display: none; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--text); font-family: system-ui, sans-serif; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
+.stats div span { display: block; font-size: .8rem; color: var(--muted); }
+.stats div strong { font-size: 1.3rem; }
+.log { font-size: .85rem; max-height: 260px; overflow-y: auto; background: var(--code); border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, Menlo, monospace; }
+.log div + div { border-top: 1px dashed var(--border); }
+.zone { border: 2px dashed var(--border); border-radius: 12px; padding: 12px; min-height: 150px; }
+.zone h3 { display: flex; justify-content: space-between; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; min-height: 44px; }
+.node { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--a); border: 3px solid transparent; cursor: pointer; position: relative; }
+.node.lider { border-color: var(--gold); }
+.node.lider::after { content: "★"; position: absolute; top: -14px; color: var(--gold); font-size: 14px; }
+.node.caido { background: var(--code); color: var(--muted); border: 3px dashed var(--bad); }
+.db { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; background: var(--code); border-radius: 8px; padding: 6px 8px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+tr.cur td { background: var(--hl); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/09-lider.html" style="color:var(--muted)">← Volver a la guía de la clase 9</a></p>
+  <h1>Un solo escritor</h1>
+  <p class="sub">Práctica · Clase 9 · Elección de líder. La base de butacas de Entrada Crítica tiene 5 réplicas. Solo el líder acepta ventas; si se cae, las demás eligen otro. Así el sistema sigue vendiendo aunque se caiga una máquina.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="eleccion" class="sel">1 · ¿Quién manda ahora?</button>
+    <button data-tab="particion">2 · Partí la red</button>
+    <button data-tab="quorum">3 · ¿Cuántas réplicas?</button>
+  </div>
+
+  <!-- ===================== Elección ===================== -->
+  <section id="tab-eleccion">
+    <div class="panel">
+      <div class="row">
+        <div class="tabs" id="algtabs" style="margin:0">
+          <button data-alg="bully" class="sel">Bully</button>
+          <button data-alg="ring">Anillo</button>
+        </div>
+      </div>
+      <p class="small" id="algdesc" style="margin-top:10px"></p>
+      <div class="goal" id="egoal">Tirá al líder (R5) y hacé que R1 detecte la caída. ¿Quién gana? ¿Cuántos mensajes hicieron falta?</div>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="margin:0">
+        <svg id="esvg" viewBox="0 -40 400 360"></svg>
+        <div class="row" style="margin-top:8px">
+          <label>Detecta la caída: <select id="esel"></select></label>
+          <button class="pb" id="estart">Iniciar elección</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="pa" id="estep">Paso</button>
+          <button id="eauto">Reproducir</button>
+          <button id="ereset">Reiniciar</button>
+        </div>
+        <div class="stats">
+          <div><span>Mensajes</span><strong id="emsg">0</strong></div>
+          <div><span>Líder</span><strong id="elid">R5</strong></div>
+          <div><span>Tiempo</span><strong id="etime">0</strong></div>
+        </div>
+        <div class="result" id="eres"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Réplicas</h3>
+        <p class="small">Tocá una réplica en el dibujo para tirarla o levantarla.</p>
+        <h3 style="margin-top:12px">Registro</h3>
+        <div class="log" id="elog"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Partición ===================== -->
+  <section id="tab-particion" class="hidden">
+    <div class="panel">
+      <h2>Split-brain</h2>
+      <p>Un corte de red separa las réplicas en dos grupos que no se ven entre sí. Cada grupo sigue recibiendo compras. Tocá una réplica para moverla de grupo (o tirarla). Después, intentá vender la butaca 12 en los dos lados.</p>
+      <div class="row">
+        <label class="row" style="gap:6px"><input type="checkbox" id="quorum"> Exigir <strong>mayoría</strong> para tener líder (3 de 5)</label>
+        <button id="preset">Reiniciar</button>
+      </div>
+      <div class="goal" style="margin-top:12px" id="pgoal"></div>
+    </div>
+    <div class="halves">
+      <div class="panel zone" style="margin:0" id="zoneA"></div>
+      <div class="panel zone" style="margin:0" id="zoneB"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <div class="row"><span class="small">Réplicas caídas:</span><div class="chips" id="zoneX" style="margin:0"></div></div>
+      <div class="row" style="margin-top:8px"><button class="pa" id="reunir">Se arregla la red</button></div>
+      <div class="result" id="pres"></div>
+    </div>
+  </section>
+
+  <!-- ===================== Quórum ===================== -->
+  <section id="tab-quorum" class="hidden">
+    <div class="panel">
+      <h2>¿Por qué 3 o 5 y no 4?</h2>
+      <p>Elegí la cantidad de réplicas y tirá algunas tocándolas. El sistema puede seguir vendiendo mientras las réplicas vivas que se ven entre sí sean mayoría.</p>
+      <div class="row"><label>Réplicas: <strong id="qn">5</strong></label><input type="range" id="qrange" min="1" max="9" value="5"></div>
+      <div class="chips" id="qnodes" style="margin-top:12px"></div>
+      <div class="result" id="qres"></div>
+    </div>
+    <div class="panel">
+      <table id="qtable"></table>
+      <p class="small" style="margin-top:10px">Pasar de 3 a 4 réplicas cuesta una máquina más y no agrega tolerancia: la mayoría de 4 es 3, así que sigue tolerando una sola caída. Y con 4, un corte 2–2 deja a los dos lados sin mayoría.</p>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul>
+      <li>En Bully, ¿qué réplica tiene que detectar la caída para que se manden más mensajes? ¿Y menos?</li>
+      <li>Bully asume que una réplica que no responde está caída. ¿Qué pasa si en realidad está lenta (por ejemplo, una pausa del garbage collector)?</li>
+      <li>Con mayoría, en un corte 2–3 la minoría deja de vender. ¿Es preferible que el sistema no venda a que venda dos veces la misma butaca? ¿Siempre?</li>
+      <li>La réplica que era líder y quedó en la minoría, ¿cómo se entera de que tiene que dejar de aceptar ventas?</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+/* ===================== MOTOR (sin DOM) ===================== */
+// ENGINE START
+function nuevaEleccion(n, alg) {
+  return {
+    n, alg, now: 0, seq: 0, eventos: [], msgs: 0, log: [],
+    nodos: Array.from({ length: n }, (_, i) => ({ id: i + 1, caido: false, eligiendo: false, gotOK: false, lider: n })),
+    lider: n,
+  };
+}
+function agendar(E, ev) { ev.seq = E.seq++; E.eventos.push(ev); E.eventos.sort((a, b) => a.time - b.time || a.seq - b.seq); }
+function enviar(E, from, to, tipo, data = {}) { E.msgs++; agendar(E, { time: E.now + 1, kind: 'msg', from, to, tipo, ...data }); }
+function nodo(E, id) { return E.nodos[id - 1]; }
+function siguienteVivo(E, id) {
+  for (let k = 1; k <= E.n; k++) {
+    const j = ((id - 1 + k) % E.n) + 1;
+    if (!nodo(E, j).caido) return j;
+    E.log.push(`R${j} está caída: R${id} la saltea.`);
+  }
+  return id;
+}
+function iniciar(E, id) {
+  const nd = nodo(E, id);
+  if (nd.caido) return;
+  if (E.alg === 'bully') {
+    if (nd.eligiendo) return;
+    nd.eligiendo = true; nd.gotOK = false;
+    const mayores = E.nodos.filter(x => x.id > id);
+    E.log.push(`R${id} inicia elección: envía ELECCIÓN a ${mayores.length ? mayores.map(x => 'R' + x.id).join(', ') : 'nadie (es el mayor)'}.`);
+    mayores.forEach(x => enviar(E, id, x.id, 'ELECCIÓN'));
+    if (!mayores.length) declarar(E, id);
+    else agendar(E, { time: E.now + 3, kind: 'timeout', id });
+  } else {
+    E.log.push(`R${id} inicia elección: envía ELECCIÓN [${id}] a su sucesor.`);
+    enviar(E, id, siguienteVivo(E, id), 'ELECCIÓN', { lista: [id], origen: id });
+  }
+}
+function declarar(E, id) {
+  E.lider = id; nodo(E, id).lider = id; nodo(E, id).eligiendo = false;
+  E.log.push(`★ R${id} se proclama líder y envía COORDINADOR a todas.`);
+  E.nodos.forEach(x => x.id !== id && enviar(E, id, x.id, 'COORDINADOR', { lider: id }));
+}
+function procesar(E) {
+  const ev = E.eventos.shift();
+  if (!ev) return null;
+  E.now = ev.time;
+  if (ev.kind === 'timeout') {
+    const nd = nodo(E, ev.id);
+    if (!nd.caido && nd.eligiendo && !nd.gotOK) { E.log.push(`⏱ Timeout en R${ev.id}: nadie mayor respondió.`); declarar(E, ev.id); }
+    return ev;
+  }
+  const nd = nodo(E, ev.to);
+  if (nd.caido) { E.log.push(`✖ ${ev.tipo} de R${ev.from} a R${ev.to} se pierde: R${ev.to} está caída.`); ev.perdido = true; return ev; }
+  if (E.alg === 'bully') {
+    if (ev.tipo === 'ELECCIÓN') { E.log.push(`R${ev.to} recibe ELECCIÓN de R${ev.from}: responde OK y toma la posta.`); enviar(E, ev.to, ev.from, 'OK'); iniciar(E, ev.to); }
+    if (ev.tipo === 'OK') { nd.gotOK = true; E.log.push(`R${ev.to} recibe OK de R${ev.from}: se retira.`); }
+    if (ev.tipo === 'COORDINADOR') { nd.lider = ev.lider; nd.eligiendo = false; E.log.push(`R${ev.to} reconoce a R${ev.lider} como líder.`); }
+  } else {
+    if (ev.tipo === 'ELECCIÓN') {
+      if (ev.lista.includes(ev.to)) {
+        const max = Math.max(...ev.lista);
+        E.lider = max; nd.lider = max;
+        E.log.push(`La ELECCIÓN volvió a R${ev.to} con [${ev.lista.join(', ')}]. El mayor es R${max}: circula COORDINADOR.`);
+        enviar(E, ev.to, siguienteVivo(E, ev.to), 'COORDINADOR', { lider: max, origen: ev.to });
+      } else {
+        const lista = ev.lista.concat(ev.to);
+        E.log.push(`R${ev.to} se agrega: [${lista.join(', ')}].`);
+        enviar(E, ev.to, siguienteVivo(E, ev.to), 'ELECCIÓN', { lista, origen: ev.origen });
+      }
+    }
+    if (ev.tipo === 'COORDINADOR') {
+      nd.lider = ev.lider;
+      if (ev.to === ev.origen) E.log.push(`COORDINADOR completó la vuelta: todas saben que el líder es R${ev.lider}.`);
+      else { E.log.push(`R${ev.to} reconoce a R${ev.lider} como líder.`); enviar(E, ev.to, siguienteVivo(E, ev.to), 'COORDINADOR', { lider: ev.lider, origen: ev.origen }); }
+    }
+  }
+  return ev;
+}
+function mayorVivo(E) { return Math.max(...E.nodos.filter(x => !x.caido).map(x => x.id)); }
+function correrTodo(E) { let k = 0; while (E.eventos.length && k++ < 10000) procesar(E); return E; }
+// ENGINE END
+
+/* ===================== UI ===================== */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function setTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('sel', b.dataset.tab === t));
+  ['eleccion', 'particion', 'quorum'].forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+}
+$('tabs').onclick = e => e.target.dataset.tab && setTab(e.target.dataset.tab);
+
+const N = 5;
+const DESC = {
+  bully: 'Quien detecta la caída le manda ELECCIÓN a todas las réplicas con ID mayor. Si alguna responde OK, se retira y esa sigue. Si nadie mayor responde antes del timeout, se proclama líder y avisa a todas con COORDINADOR. Siempre gana el ID más alto vivo.',
+  ring: 'Las réplicas forman un anillo. La ELECCIÓN circula y cada réplica agrega su ID a la lista. Cuando vuelve a quien la inició, elige el mayor y hace circular COORDINADOR una vuelta más.',
+};
+let E, alg = 'bully', auto = false, busy = false;
+
+function pos(id) { const a = -Math.PI / 2 + (id - 1) * 2 * Math.PI / N; return [200 + 110 * Math.cos(a), 150 + 110 * Math.sin(a)]; }
+function ereset(keepCaidos) {
+  const caidos = keepCaidos && E ? E.nodos.filter(x => x.caido).map(x => x.id) : [];
+  E = nuevaEleccion(N, alg);
+  caidos.forEach(id => nodo(E, id).caido = true);
+  E.log.push('Todas reconocen a R5 como líder.');
+  $('algdesc').textContent = DESC[alg];
+  $('esel').innerHTML = E.nodos.map(x => `<option value="${x.id}">R${x.id}</option>`).join('');
+  erender();
+}
+function toggleNodo(id) {
+  if (busy) return;
+  const nd = nodo(E, id); nd.caido = !nd.caido;
+  E.log.push(nd.caido ? `💥 R${id} se cae.` : `R${id} vuelve a levantarse.`);
+  if (!nd.caido && alg === 'bully' && id > E.lider) E.log.push(`En Bully, R${id} al volver inicia una elección (es mayor que el líder actual). Elegila abajo y apretá "Iniciar elección".`);
+  erender();
+}
+async function animarMsg(ev) {
+  const svg = $('esvg'), [x1, y1] = pos(ev.from), [x2, y2] = pos(ev.to);
+  const col = { OK: css('--ok'), COORDINADOR: css('--gold') }[ev.tipo] || css('--b');
+  const g = document.createElementNS(NS, 'g');
+  g.innerHTML = `<circle r="9" fill="${col}"/><text text-anchor="middle" y="-13" font-size="10" font-weight="700">${ev.tipo === 'COORDINADOR' ? 'COORD' : ev.tipo}${ev.lista ? ' [' + ev.lista.join(',') + ']' : ''}</text>`;
+  svg.appendChild(g);
+  const dur = 500, t0 = performance.now();
+  await new Promise(res => (function f(now) {
+    const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    g.setAttribute('transform', `translate(${x1 + (x2 - x1) * e},${y1 + (y2 - y1) * e})`);
+    k < 1 ? requestAnimationFrame(f) : res();
+  })(t0));
+  g.remove();
+}
+async function epaso() {
+  if (busy || !E.eventos.length) return;
+  busy = true;
+  // anima todos los mensajes que se entregan en el mismo instante
+  const t = E.eventos[0].time;
+  const lote = E.eventos.filter(ev => ev.time === t && ev.kind === 'msg');
+  await Promise.all(lote.map(animarMsg));
+  while (E.eventos.length && E.eventos[0].time === t) procesar(E);
+  busy = false;
+  erender();
+}
+function erender() {
+  let s = '';
+  if (alg === 'ring') for (let i = 1; i <= N; i++) { const [x1, y1] = pos(i), [x2, y2] = pos(i % N + 1); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${css('--border')}" stroke-width="2"/>`; }
+  else for (let i = 1; i <= N; i++) for (let j = i + 1; j <= N; j++) { const [x1, y1] = pos(i), [x2, y2] = pos(j); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${css('--border')}" stroke-dasharray="3 4"/>`; }
+  E.nodos.forEach(nd => {
+    const [x, y] = pos(nd.id), lider = !nd.caido && E.lider === nd.id;
+    s += `<g style="cursor:pointer" onclick="toggleNodo(${nd.id})">
+      <circle cx="${x}" cy="${y}" r="27" fill="${nd.caido ? css('--code') : nd.eligiendo ? css('--b') : css('--a')}" stroke="${nd.caido ? css('--bad') : lider ? css('--gold') : 'none'}" stroke-width="4" ${nd.caido ? 'stroke-dasharray="5 4"' : ''}/>
+      <text x="${x}" y="${y + 6}" text-anchor="middle" font-weight="700" font-size="16" style="fill:${nd.caido ? css('--muted') : '#fff'}">R${nd.id}</text>
+      ${lider ? `<text x="${x}" y="${y - 32}" text-anchor="middle" font-size="18" style="fill:${css('--gold')}">★</text>` : ''}
+      <text x="${x}" y="${y + (y > 150 ? 46 : -36) + (lider && y <= 150 ? -14 : 0)}" text-anchor="middle" font-size="11" style="fill:${css('--muted')}">${nd.caido ? 'caída' : 'cree: R' + nd.lider}</text></g>`;
+  });
+  $('esvg').innerHTML = s;
+  $('emsg').textContent = E.msgs;
+  $('elid').textContent = E.nodos[E.lider - 1].caido ? `R${E.lider} (caído)` : 'R' + E.lider;
+  $('etime').textContent = E.now;
+  $('elog').innerHTML = E.log.slice().reverse().map(t => `<div>${t}</div>`).join('');
+  $('estep').disabled = !E.eventos.length;
+  const r = $('eres');
+  if (E.eventos.length || E.msgs === 0) { r.className = 'result'; return; }
+  const mv = mayorVivo(E), creen = E.nodos.filter(x => !x.caido && x.lider !== E.lider);
+  if (E.lider === mv && !creen.length) {
+    r.className = 'result ok';
+    r.innerHTML = `Terminó la elección: <strong>R${E.lider}</strong>, la réplica viva de ID más alto, es el nuevo líder. Hicieron falta <strong>${E.msgs}</strong> mensajes.` +
+      (alg === 'bully' ? ' Probá iniciar la elección desde otra réplica: ¿cambia la cantidad?' : ` En anillo son siempre 2 vueltas: 2 × ${E.nodos.filter(x => !x.caido).length} réplicas vivas.`);
+  } else {
+    r.className = 'result bad';
+    r.innerHTML = `Todavía hay réplicas que creen en un líder distinto o caído (${creen.map(x => 'R' + x.id).join(', ') || '—'}). ¿Falta iniciar otra elección?`;
+  }
+}
+$('estart').onclick = () => { if (busy) return; const id = +$('esel').value; if (nodo(E, id).caido) { E.log.push(`R${id} está caída: no puede detectar nada.`); erender(); return; } E.msgs = 0; iniciar(E, id); erender(); };
+$('estep').onclick = epaso;
+$('eauto').onclick = async () => {
+  auto = !auto; $('eauto').textContent = auto ? 'Pausar' : 'Reproducir';
+  while (auto && E.eventos.length) { await epaso(); await sleep(250); }
+  auto = false; $('eauto').textContent = 'Reproducir';
+};
+$('ereset').onclick = () => { auto = false; ereset(false); };
+$('algtabs').onclick = e => {
+  if (!e.target.dataset.alg || busy) return;
+  alg = e.target.dataset.alg; auto = false;
+  document.querySelectorAll('#algtabs button').forEach(b => b.classList.toggle('sel', b.dataset.alg === alg));
+  ereset(true);
+};
+
+/* ===================== Partición ===================== */
+let P;
+function preset() {
+  P = { grupo: { 1: 'A', 2: 'A', 3: 'B', 4: 'B', 5: 'A' }, liderPrevio: 5, ventas: { A: null, B: null }, reunido: false, intentos: [] };
+  prender();
+}
+function miembros(g) { return Object.keys(P.grupo).map(Number).filter(id => P.grupo[id] === g); }
+function liderDe(g) {
+  const m = miembros(g);
+  if (!m.length) return { lider: null, motivo: 'sin réplicas' };
+  if ($('quorum').checked && m.length < 3) return { lider: null, motivo: `${m.length} de 5: no es mayoría` };
+  return { lider: Math.max(...m), motivo: $('quorum').checked ? `${m.length} de 5: es mayoría` : 'elige al mayor que ve' };
+}
+function moverNodo(id) {
+  if (P.reunido) return;
+  P.grupo[id] = { A: 'B', B: 'X', X: 'A' }[P.grupo[id]];
+  P.ventas = { A: null, B: null }; P.intentos = [];
+  prender();
+}
+function vender(g, quien) {
+  const { lider, motivo } = liderDe(g);
+  if (lider === null) { P.intentos.push(`Grupo ${g}: ${quien} no puede comprar. No hay líder (${motivo}): el grupo no acepta escrituras.`); }
+  else if (P.ventas[g]) { P.intentos.push(`Grupo ${g}: la butaca 12 ya figura vendida a ${P.ventas[g]} en este grupo.`); }
+  else { P.ventas[g] = quien; P.intentos.push(`Grupo ${g}: R${lider} (líder) vende la butaca 12 a ${quien}.`); }
+  prender();
+}
+function zonaHTML(g) {
+  const { lider, motivo } = liderDe(g), m = miembros(g), quien = g === 'A' ? 'Ana' : 'Beto';
+  return `<h3><span>Grupo ${g}</span><span class="small">${lider ? 'líder: R' + lider : 'sin líder'} · ${motivo}</span></h3>
+    <div class="chips">${m.map(id => `<div class="node ${lider === id ? 'lider' : ''}" onclick="moverNodo(${id})" title="Mover">R${id}</div>`).join('') || '<span class="small">Vacío</span>'}</div>
+    <div class="db">butaca 12: ${P.ventas[g] ? 'VENDIDA a ' + P.ventas[g] : 'LIBRE'}</div>
+    <div class="row" style="margin-top:8px"><button class="${g === 'A' ? 'pa' : 'pb'}" onclick="vender('${g}','${quien}')" ${P.reunido ? 'disabled' : ''}>${quien} compra la butaca 12</button></div>`;
+}
+function prender() {
+  $('zoneA').innerHTML = zonaHTML('A'); $('zoneB').innerHTML = zonaHTML('B');
+  $('zoneX').innerHTML = miembros('X').map(id => `<div class="node caido" onclick="moverNodo(${id})">R${id}</div>`).join('') || '<span class="small">ninguna</span>';
+  $('pgoal').textContent = $('quorum').checked
+    ? 'Objetivo 2: con mayoría, ¿existe alguna partición en la que la butaca 12 se venda dos veces? ¿Y alguna en la que no se pueda vender en ningún lado?'
+    : 'Objetivo 1: lográ que la butaca 12 quede vendida a dos personas distintas.';
+  const r = $('pres');
+  const log = P.intentos.map(t => `<div>${t}</div>`).join('');
+  if (!P.reunido) { r.className = P.intentos.length ? 'result info' : 'result'; r.innerHTML = log; return; }
+  if (P.ventas.A && P.ventas.B) {
+    r.className = 'result bad';
+    r.innerHTML = `${log}<div style="margin-top:8px"><strong>Split-brain.</strong> Al volver la red, las dos copias de la base no coinciden: la butaca 12 está vendida a Ana <em>y</em> a Beto, y a los dos se les cobró. Hubo dos líderes aceptando escrituras al mismo tiempo. Activá "Exigir mayoría" y repetí.</div>`;
+  } else if (!P.ventas.A && !P.ventas.B) {
+    r.className = 'result info';
+    r.innerHTML = `${log}<div style="margin-top:8px">No se vendió nada. Si ningún grupo tenía mayoría, el sistema prefirió <strong>no estar disponible</strong> antes que arriesgar una venta doble.</div>`;
+  } else {
+    r.className = 'result ok';
+    r.innerHTML = `${log}<div style="margin-top:8px"><strong>Consistente.</strong> Solo un grupo pudo vender, así que al volver la red no hay conflicto. ${$('quorum').checked ? 'Con mayoría, a lo sumo un grupo puede tener líder: dos mayorías de 5 siempre comparten al menos una réplica.' : ''}</div>`;
+  }
+}
+$('reunir').onclick = () => { P.reunido = true; prender(); };
+$('preset').onclick = preset;
+$('quorum').onchange = () => { P.ventas = { A: null, B: null }; P.intentos = []; P.reunido = false; prender(); };
+
+/* ===================== Quórum ===================== */
+let Q = { n: 5, caidos: new Set() };
+function qrender() {
+  const n = Q.n, may = Math.floor(n / 2) + 1, vivos = n - Q.caidos.size;
+  $('qn').textContent = n;
+  $('qnodes').innerHTML = Array.from({ length: n }, (_, i) => `<div class="node ${Q.caidos.has(i) ? 'caido' : ''}" onclick="qtoggle(${i})">R${i + 1}</div>`).join('');
+  const r = $('qres');
+  r.className = 'result ' + (vivos >= may ? 'ok' : 'bad');
+  r.innerHTML = vivos >= may
+    ? `${vivos} de ${n} vivas: hay mayoría (${may}). Se puede elegir líder y seguir vendiendo. Podés tirar ${vivos - may} más.`
+    : `${vivos} de ${n} vivas: no hay mayoría (hacen falta ${may}). Nadie puede ser líder: el sistema deja de aceptar ventas.`;
+  $('qtable').innerHTML = '<tr><th>Réplicas</th><th>Mayoría</th><th>Caídas que tolera</th></tr>' +
+    Array.from({ length: 9 }, (_, k) => k + 1).map(m => `<tr class="${m === n ? 'cur' : ''}"><td>${m}</td><td>${Math.floor(m / 2) + 1}</td><td>${Math.floor((m - 1) / 2)}</td></tr>`).join('');
+}
+function qtoggle(i) { Q.caidos.has(i) ? Q.caidos.delete(i) : Q.caidos.add(i); qrender(); }
+$('qrange').oninput = () => { Q.n = +$('qrange').value; Q.caidos = new Set([...Q.caidos].filter(i => i < Q.n)); qrender(); };
+
+ereset(false); preset(); qrender();
+</script>
+</body>
+</html>

@@ -2,6 +2,12 @@
 
 > **Qué pasa en Entrada Crítica:** después del incidente de la butaca doble, hay que garantizar que nunca vuelva a pasar. Pero la venta no puede volverse lenta: si 300.000 personas esperan, cada segundo cuenta.
 
+> 🖱️ **Experiencia interactiva: [Rompé el algoritmo](../interactivos/03-locks.html).** Jugá de scheduler contra algoritmos de exclusión mutua, elegí el tamaño del lock y destrabá compras en grupo.
+>
+> - **3.3:** pestaña «¿Qué tan grande el lock?».
+> - **3.4:** pestaña «Compras en grupo».
+> - **Puzzle:** pestaña «Rompé el algoritmo».
+
 ## Ejercicios
 
 **3.1 📝 Safety o liveness.** Clasificá cada requisito de Entrada Crítica como propiedad de *safety* (algo malo nunca pasa) o de *liveness* (algo bueno eventualmente pasa).
@@ -79,3 +85,22 @@ loop:
 ```
 
 💬 La versión 1 nunca vende doble, pero ¿qué pasa si una boletería cierra a la noche y la otra sigue abierta?
+
+## 💻 Ejercicio de programación: la sala con locks
+
+Implementá el corazón de la venta: la sala de butacas compartida entre muchos threads de compra.
+
+**Qué hay que hacer**
+
+1. Implementá una `Sala` con tres operaciones: `reservar(butaca, cliente)`, `confirmar(butaca, cliente)` y `liberar_vencidas()`. Una reserva vence si no se confirma en un tiempo dado.
+2. Simulá 500 compradores en threads. Cada compra reserva, cobra (un `sleep` de 50 ms que a veces falla) y confirma o libera.
+3. Implementá tres versiones de la protección: un lock para toda la sala, un lock por sector y un lock por butaca. Medí cuántas compras por segundo logra cada una, con el cobro dentro y fuera del lock.
+4. Agregá compras en grupo (varias butacas a la vez). Primero tomando los locks en el orden en que se eligieron las butacas, hasta reproducir un deadlock, y después con un orden global.
+
+**Qué tenés que poder explicar**
+
+- Qué invariante protege cada lock de tu solución, y qué intercalado concreto lo rompería si lo sacaras.
+- Por qué tu versión final no puede llegar a deadlock, con un argumento y no con "lo probé".
+- Qué ganaste y qué complicaste al achicar la granularidad del lock.
+
+**Pistas:** `std::sync::{Mutex, RwLock}`, `std::time::Instant`.

@@ -2,6 +2,11 @@
 
 > **Qué pasa en Entrada Crítica:** para que el mapa de la sala cargue rápido en todo el país, Entrada Crítica tiene **200 nodos de borde** en distintas ciudades, conectados entre sí por unos **600 enlaces**. Cuando un sector se agota, hay que avisarles a todos para que dejen de mostrarlo como disponible. Cada nodo solo conoce a sus vecinos.
 
+> 🖱️ **Experiencia interactiva: [Avisar a todos](../interactivos/11-ambientes.html).** Propagá un aviso a todo el país con flooding, árbol o gossip, contá mensajes y rondas, y tirá nodos.
+>
+> - **11.1:** modos «Flooding» y «Árbol generador».
+> - **11.3:** modo «Gossip».
+
 ## Ejercicios
 
 **11.1 📝 Flooding contra árbol.**
@@ -37,6 +42,21 @@ c. ¿Por qué esta estrategia es popular en sistemas grandes, aunque no garantic
 ## 🧩 Puzzle: avisar con pocos mensajes
 
 Se da un grafo con un nodo iniciador. El objetivo es diseñar las reglas para que el aviso llegue a todos los nodos con la menor cantidad de mensajes. Se compara el resultado de cada grupo y se discute qué información extra tendría que tener cada nodo para hacerlo mejor.
+
+## 💻 Ejercicio de programación: avisar a todos
+
+Este ejercicio es opcional.
+
+**Qué hay que hacer**
+
+1. Simulá una red de nodos de borde: cada nodo es un thread (o una tarea) que solo puede enviar mensajes a sus vecinos por canales.
+2. Implementá las reglas de cada nodo para *flooding*, para construir un árbol generador y para *gossip*.
+3. Medí mensajes y rondas en grafos de distintos tamaños, y repetí las mediciones tirando nodos al azar.
+
+**Qué tenés que poder explicar**
+
+- Cómo sabe cada nodo que ya terminó, si solo conoce a sus vecinos.
+- Por qué los números que mediste coinciden, o no, con las fórmulas que dedujiste en papel.
 
 ---
 

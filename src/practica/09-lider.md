@@ -4,6 +4,12 @@
 
 Esta es una forma de **resiliencia**: el sistema sigue funcionando aunque se caiga una máquina.
 
+> 🖱️ **Experiencia interactiva: [Un solo escritor](../interactivos/09-lider.html).** Elegí líderes con Bully y anillo, partí la red para provocar un split-brain y resolvelo exigiendo mayoría.
+>
+> - **9.2:** pestaña «¿Quién manda ahora?».
+> - **9.3 a y b:** pestaña «Partí la red».
+> - **9.3 c y d:** pestaña «¿Cuántas réplicas?».
+
 ## Ejercicios
 
 **9.1 📝 ¿Por qué un solo escritor?**
@@ -59,3 +65,23 @@ b. Si el líder espera a que la mayoría tenga la copia antes de confirmar, ¿qu
 ## 🧩 Puzzle: ¿quién gana?
 
 Se muestra un guión de caídas, recuperaciones y cortes de red, paso a paso. Antes de cada paso, los estudiantes escriben quién creen que es el líder y si el sistema puede aceptar ventas. Gana quien acierta más.
+
+## 💻 Ejercicio de programación: un solo escritor
+
+La base de butacas se replica en varios procesos. Solo el líder acepta ventas; las demás réplicas copian sus cambios.
+
+**Qué hay que hacer**
+
+1. Levantá 5 procesos réplica que se comuniquen por la red. El líder envía un *heartbeat* periódico a las demás.
+2. Implementá la elección de líder con **Bully** o con **anillo**. Cuando una réplica deja de recibir el heartbeat, inicia una elección.
+3. Las réplicas que no son líder rechazan las ventas e indican quién es el líder. Un cliente de prueba envía compras y sigue esas redirecciones.
+4. Matá al líder en plena venta y medí cuánto tiempo el sistema no pudo aceptar ventas.
+5. **Opcional:** exigí la mayoría de las réplicas para ser líder, y probá qué pasa al aislar dos réplicas del resto.
+
+**Qué tenés que poder explicar**
+
+- Cómo detecta tu implementación que el líder se cayó, y cómo elegiste el timeout.
+- Si puede haber dos líderes al mismo tiempo, con el escenario o un argumento de por qué no.
+- Qué pasa con una venta que el líder confirmó justo antes de caerse.
+
+**Pistas:** `std::net::UdpSocket` o `tokio`, `serde`.

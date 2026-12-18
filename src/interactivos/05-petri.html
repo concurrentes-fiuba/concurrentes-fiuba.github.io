@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redes de Petri</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --token: #1d1d1b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --token: #ecebe6;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --token: #ecebe6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.info { display: block; background: var(--code); border-left: 4px solid var(--a); }
+.small { font-size: .85rem; color: var(--muted); }
+.hidden { display: none; }
+.timeline { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; }
+.chip { font-size: .75rem; padding: 3px 7px; border-radius: 6px; color: #fff; background: var(--a); font-family: ui-monospace, Menlo, monospace; }
+
+.layout { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+svg { width: 100%; height: auto; display: block; }
+.net-svg .place circle.body { fill: var(--panel); stroke: var(--muted); stroke-width: 2; }
+.net-svg .place text, .net-svg .trans text { fill: var(--text); font-size: 13px; }
+.net-svg .place .cnt { font-size: 15px; font-weight: 700; }
+.net-svg .tok { fill: var(--token); }
+.net-svg .trans rect { fill: var(--code); stroke: var(--muted); stroke-width: 2; rx: 3; }
+.net-svg .trans.en rect { fill: var(--ok); stroke: var(--ok); cursor: pointer; }
+.net-svg .trans.en { cursor: pointer; }
+.net-svg .trans.en:hover rect { filter: brightness(1.2); }
+.net-svg .trans.en text.lbl { fill: var(--ok); font-weight: 700; }
+.net-svg .arc { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.net-svg .w { fill: var(--muted); font-size: 12px; }
+.net-svg.dead .place circle.body { stroke: var(--bad); }
+.anim-tok { fill: var(--b); }
+
+.rg { overflow: auto; max-height: 460px; border-radius: 8px; background: var(--code); }
+.rg svg { width: auto; }
+.rg .node circle { fill: var(--panel); stroke: var(--muted); stroke-width: 2; cursor: pointer; }
+.rg .node.dead circle { fill: var(--bad-soft); stroke: var(--bad); }
+.rg .node.final circle { fill: var(--ok-soft); stroke: var(--ok); }
+.rg .node.cur circle { stroke: var(--b); stroke-width: 4; }
+.rg .node text { fill: var(--text); font-size: 10px; pointer-events: none; }
+.rg .edge { fill: none; stroke: var(--border); stroke-width: 1.2; }
+.rg .edge.hl { stroke: var(--b); stroke-width: 2; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin: 8px 0; }
+.legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; border: 2px solid var(--muted); }
+.legend .ld::before { border-color: var(--bad); background: var(--bad-soft); }
+.legend .lf::before { border-color: var(--ok); background: var(--ok-soft); }
+.legend .lc::before { border-color: var(--b); }
+.marking { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+.q { border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 12px; }
+.q:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+input[type=number] { font: inherit; width: 80px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/05-petri.html" style="color:var(--muted)">← Volver a la guía de la clase 5</a></p>
+  <h1>Redes de Petri: verificar antes de construir</h1>
+  <p class="sub">Práctica · Clase 5 · Entrada Crítica. Las transiciones verdes están habilitadas: tocalas para dispararlas. A la derecha, el grafo de alcance muestra <em>todos</em> los estados a los que puede llegar el sistema.</p>
+
+  <div class="tabs" id="netTabs"></div>
+  <p id="netDesc"></p>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <div class="goal" id="mission"></div>
+          <div class="row"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button></div>
+        </div>
+        <div id="netWrap"></div>
+        <div class="result" id="status"></div>
+      </div>
+      <div class="panel">
+        <h3>Secuencia de disparos</h3>
+        <div class="timeline" id="seq"></div>
+        <p class="small" style="margin:10px 0 0">Marcado actual: <span class="marking" id="curMarking"></span></p>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h3>Grafo de alcance</h3>
+        <p class="small" id="rgSummary"></p>
+        <div class="legend"><span class="lc">marcado actual</span><span class="ld">muerto (nada habilitado)</span><span class="lf">estado final esperado</span></div>
+        <div class="rg" id="rg"></div>
+        <p class="small" style="margin-top:8px">Tocá un nodo para saltar a ese marcado. Pasá el mouse para verlo.</p>
+        <p class="marking" id="rgHover"></p>
+      </div>
+      <div class="panel">
+        <h3>Desafíos</h3>
+        <div id="questions"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul id="think"></ul>
+  </div>
+</main>
+
+<script>
+// ENGINE START
+const NETS = {
+  butaca: {
+    titulo: 'La vida de una butaca',
+    desc: 'Una butaca libre puede reservarse; la reserva se paga o vence; una entrada vendida puede devolverse. Un solo token: la butaca.',
+    viewBox: '0 0 700 380',
+    places: [
+      { id: 'Libre', x: 100, y: 190, m: 1 },
+      { id: 'Reservada', x: 350, y: 70, m: 0 },
+      { id: 'Vendida', x: 600, y: 190, m: 0 },
+    ],
+    trans: [
+      { id: 'reservar', x: 200, y: 100, in: { Libre: 1 }, out: { Reservada: 1 } },
+      { id: 'pagar', x: 500, y: 100, in: { Reservada: 1 }, out: { Vendida: 1 } },
+      { id: 'vencer', x: 260, y: 200, in: { Reservada: 1 }, out: { Libre: 1 } },
+      { id: 'devolver', x: 350, y: 320, in: { Vendida: 1 }, out: { Libre: 1 } },
+    ],
+    esFinal: () => false,
+    mision: { texto: 'Misión: vendé la butaca y después devolvela.', check: (h, M, net) => h.some(m => m[2] === 1) && M[0] === 1 && h.length > 2 },
+    preguntas: [
+      { tipo: 'sino', texto: '¿Puede la butaca estar reservada y vendida a la vez?', respuesta: R => R.nodes.some(n => n.m[1] > 0 && n.m[2] > 0),
+        expl: 'No: en ningún marcado alcanzable hay tokens en Reservada y en Vendida a la vez. Cada transición consume un token y produce uno, así que la suma Libre + Reservada + Vendida vale siempre 1. Es un <strong>invariante</strong> de la red.' },
+      { tipo: 'num', texto: '¿Cuántos marcados distintos son alcanzables?', respuesta: R => R.nodes.length,
+        expl: 'Tres: la butaca está libre, reservada o vendida. La red es <strong>acotada</strong> y <strong>viva</strong>: desde cualquier estado se puede volver a cualquier otro.' },
+    ],
+    pensar: [
+      'Agregá mentalmente una transición "pagar tarde" que va de Libre a Vendida. ¿Qué problema de negocio modela?',
+      '¿Cómo modelarías 3 butacas? ¿Alcanza con poner 3 tokens en Libre? ¿Qué información se pierde?',
+    ],
+  },
+  compra: {
+    titulo: 'El flujo de compra',
+    desc: 'Tres clientes en la fila. Para entrar al sitio hace falta un cupo de la cola virtual (2); para pagar, la conexión a la pasarela (1); un worker (1) emite las entradas.',
+    viewBox: '0 0 900 420',
+    places: [
+      { id: 'Fila', x: 60, y: 210, m: 3 },
+      { id: 'Cupos', x: 160, y: 60, m: 2 },
+      { id: 'EnSitio', x: 270, y: 210, m: 0 },
+      { id: 'Pasarela', x: 420, y: 60, m: 1 },
+      { id: 'Pagando', x: 470, y: 210, m: 0 },
+      { id: 'Pedidos', x: 670, y: 210, m: 0 },
+      { id: 'Worker', x: 800, y: 60, m: 1 },
+      { id: 'Emitiendo', x: 800, y: 350, m: 0 },
+      { id: 'Listos', x: 470, y: 350, m: 0 },
+    ],
+    trans: [
+      { id: 'entrar', x: 160, y: 210, in: { Fila: 1, Cupos: 1 }, out: { EnSitio: 1 } },
+      { id: 'pagar', x: 370, y: 210, in: { EnSitio: 1, Pasarela: 1 }, out: { Pagando: 1 } },
+      { id: 'confirmar', x: 570, y: 210, in: { Pagando: 1 }, out: { Pasarela: 1, Cupos: 1, Pedidos: 1 } },
+      { id: 'tomar', x: 800, y: 210, in: { Pedidos: 1, Worker: 1 }, out: { Emitiendo: 1 } },
+      { id: 'emitir', x: 640, y: 350, in: { Emitiendo: 1 }, out: { Worker: 1, Listos: 1 } },
+    ],
+    esFinal: M => M[8] === 3,
+    mision: { texto: 'Misión: llevá a los 3 clientes hasta tener su entrada.', check: (h, M) => M[8] === 3 },
+    preguntas: [
+      { tipo: 'sino', texto: '¿Pueden dos clientes estar pagando al mismo tiempo?', respuesta: R => R.nodes.some(n => n.m[4] >= 2),
+        expl: 'No: pagar consume el único token de Pasarela, que solo vuelve al confirmar. La pasarela funciona como un mutex.' },
+      { tipo: 'num', texto: '¿Cuántos pedidos de emisión pueden acumularse como máximo?', respuesta: R => Math.max(...R.nodes.map(n => n.m[5])),
+        expl: 'Es la cota del lugar Pedidos. Con 3 clientes pueden acumularse todos mientras el worker está ocupado o todavía no tomó ninguno. Esa cota te dice qué tamaño necesita el buffer de la cola de emisión: con 1.000 clientes, sin otra restricción, la cota sería 1.000.' },
+      { tipo: 'sino', texto: '¿Existe algún marcado muerto que no sea el estado final?', respuesta: R => R.nodes.some((n, i) => R.dead.includes(i) && !n.final),
+        expl: 'No: el único marcado sin transiciones habilitadas es aquel en el que los 3 clientes tienen su entrada. El flujo no puede trabarse a mitad de camino.' },
+    ],
+    pensar: [
+      '¿Qué pasaría si "confirmar" no devolviera el token de Cupos? Buscá el marcado muerto.',
+      'Si hubiera 2 workers, ¿cambia la cota de Pedidos? ¿Y el tiempo total?',
+    ],
+  },
+  grupo: {
+    titulo: 'Compras en grupo',
+    desc: 'Ana toma la butaca 10 y después la 11; Beto toma la 11 y después la 10. Cada uno repite su compra indefinidamente.',
+    viewBox: '0 0 700 450',
+    places: [
+      { id: 'B10', x: 350, y: 150, m: 1, label: 'Butaca 10' },
+      { id: 'B11', x: 350, y: 300, m: 1, label: 'Butaca 11' },
+      { id: 'Ana', x: 90, y: 40, m: 1, label: 'Ana espera' },
+      { id: 'AnaCon10', x: 90, y: 225, m: 0, label: 'Ana tiene la 10' },
+      { id: 'AnaAmbas', x: 90, y: 410, m: 0, label: 'Ana tiene ambas' },
+      { id: 'Beto', x: 610, y: 40, m: 1, label: 'Beto espera' },
+      { id: 'BetoCon1', x: 610, y: 225, m: 0, label: 'Beto tiene la 11' },
+      { id: 'BetoAmbas', x: 610, y: 410, m: 0, label: 'Beto tiene ambas' },
+    ],
+    trans: [
+      { id: 'Ana toma 10', x: 90, y: 130, in: { Ana: 1, B10: 1 }, out: { AnaCon10: 1 } },
+      { id: 'Ana toma 11', x: 90, y: 320, in: { AnaCon10: 1, B11: 1 }, out: { AnaAmbas: 1 } },
+      { id: 'Ana libera', x: 210, y: 410, in: { AnaAmbas: 1 }, out: { Ana: 1, B10: 1, B11: 1 } },
+      { id: 'Beto toma 11', x: 610, y: 130, in: { Beto: 1, B11: 1 }, out: { BetoCon1: 1 } },
+      { id: 'Beto toma 10', x: 610, y: 320, in: { BetoCon1: 1, B10: 1 }, out: { BetoAmbas: 1 } },
+      { id: 'Beto libera', x: 490, y: 410, in: { BetoAmbas: 1 }, out: { Beto: 1, B10: 1, B11: 1 } },
+    ],
+    esFinal: () => false,
+    mision: { texto: 'Misión: trabá el sistema (llegá a un deadlock).', check: (h, M, net) => enabled(net, M).length === 0 },
+    preguntas: [
+      { tipo: 'sino', texto: '¿Hay algún marcado alcanzable sin transiciones habilitadas?', respuesta: R => R.dead.length > 0,
+        expl: 'Sí: Ana tiene la 10 y espera la 11, Beto tiene la 11 y espera la 10. Ambas butacas tienen 0 tokens y nadie puede avanzar. Es una <strong>espera circular</strong>.' },
+      { tipo: 'sino', texto: '¿Pueden Ana y Beto tener las dos butacas al mismo tiempo?', respuesta: R => R.nodes.some(n => n.m[4] && n.m[7]),
+        expl: 'No: cada butaca es un único token. La exclusión mutua se cumple; el problema es otro: el deadlock.' },
+    ],
+    pensar: [
+      'Pasá a la versión corregida, en la que los dos toman primero la 10. ¿Podés trabarla ahora? Mirá el grafo de alcance.',
+      '¿Qué condición de Coffman rompe tomar las butacas en un orden global?',
+      'Otra solución: una sola transición que tome ambas butacas a la vez. ¿Cómo la dibujarías? ¿Qué se pierde?',
+    ],
+  },
+};
+// Versión corregida: Beto toma primero la 10
+NETS.grupoOk = JSON.parse(JSON.stringify(NETS.grupo));
+Object.assign(NETS.grupoOk, {
+  titulo: 'Compras en grupo (corregida)',
+  desc: 'Los dos toman las butacas en el mismo orden: primero la 10 y después la 11.',
+  esFinal: NETS.grupo.esFinal, mision: { texto: 'Misión: intentá trabar el sistema. ¿Se puede?', check: (h, M, net) => enabled(net, M).length === 0 },
+  preguntas: [
+    { tipo: 'sino', texto: '¿Hay algún marcado alcanzable sin transiciones habilitadas?', respuesta: R => R.dead.length > 0,
+      expl: 'No: con un orden global, quien tiene la 11 siempre tiene también la 10, así que nunca puede haber alguien con la 11 esperando la 10. No hay espera circular.' },
+  ],
+  pensar: NETS.grupo.pensar,
+});
+NETS.grupoOk.places.find(p => p.id === 'BetoCon1').label = 'Beto tiene la 10';
+Object.assign(NETS.grupoOk.trans.find(t => t.id === 'Beto toma 11'), { id: 'Beto toma 10', in: { Beto: 1, B10: 1 } });
+Object.assign(NETS.grupoOk.trans[4], { id: 'Beto toma 11', in: { BetoCon1: 1, B11: 1 } });
+
+function pidx(net, id) { return net.places.findIndex(p => p.id === id); }
+function enabled(net, M) {
+  return net.trans.map((t, i) => i).filter(i => Object.entries(net.trans[i].in).every(([p, w]) => M[pidx(net, p)] >= w));
+}
+function fire(net, M, ti) {
+  const t = net.trans[ti], N = M.slice();
+  for (const [p, w] of Object.entries(t.in)) N[pidx(net, p)] -= w;
+  for (const [p, w] of Object.entries(t.out)) N[pidx(net, p)] += w;
+  return N;
+}
+function m0(net) { return net.places.map(p => p.m); }
+function reach(net, limit = 400) {
+  const start = m0(net), key = m => m.join(',');
+  const nodes = [{ m: start, depth: 0 }], index = new Map([[key(start), 0]]), edges = [], dead = [];
+  for (let q = 0; q < nodes.length && nodes.length <= limit; q++) {
+    const M = nodes[q].m, en = enabled(net, M);
+    if (!en.length) dead.push(q);
+    for (const ti of en) {
+      const N = fire(net, M, ti), k = key(N);
+      if (!index.has(k)) { index.set(k, nodes.length); nodes.push({ m: N, depth: nodes[q].depth + 1 }); }
+      edges.push({ from: q, to: index.get(k), t: ti });
+    }
+  }
+  nodes.forEach(n => n.final = net.esFinal(n.m));
+  return { nodes, edges, dead, index, truncated: nodes.length > limit };
+}
+// ENGINE END
+
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let netKey = 'butaca', net, M, hist, seq, R, busy = false;
+const TABS = [['butaca', 'La vida de una butaca'], ['compra', 'El flujo de compra'], ['grupo', 'Compras en grupo'], ['grupoOk', 'Compras en grupo (corregida)']];
+
+function setNet(k) {
+  netKey = k; net = NETS[k]; R = reach(net);
+  document.querySelectorAll('#netTabs button').forEach(b => b.classList.toggle('sel', b.dataset.k === k));
+  $('netDesc').textContent = net.desc;
+  $('mission').textContent = net.mision.texto;
+  $('think').innerHTML = net.pensar.map(x => `<li>${x}</li>`).join('');
+  renderQuestions();
+  reset();
+}
+function reset() { M = m0(net); hist = []; seq = []; render(); }
+function label(p) { return p.label || p.id; }
+function markingTxt(m) {
+  const parts = net.places.map((p, i) => m[i] ? `${label(p)}${m[i] > 1 ? '×' + m[i] : ''}` : null).filter(Boolean);
+  return parts.length ? parts.join(' · ') : '(vacío)';
+}
+
+// Geometría de arcos curvos entre un lugar (círculo) y una transición (rectángulo)
+const PR = 26, TW = 14, TH = 40;
+function arcPath(from, to, fromIsPlace) {
+  const dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
+  const bend = Math.min(30, len * 0.12);
+  const cx = (from.x + to.x) / 2 - dy / len * bend, cy = (from.y + to.y) / 2 + dx / len * bend;
+  const trim = (p, c, isPlace) => {
+    const vx = c.x - p.x, vy = c.y - p.y, l = Math.hypot(vx, vy) || 1;
+    const r = isPlace ? PR + 2 : Math.min(TW / 2 / Math.abs(vx / l || 1e-9), TH / 2 / Math.abs(vy / l || 1e-9)) + 3;
+    return { x: p.x + vx / l * r, y: p.y + vy / l * r };
+  };
+  const a = trim(from, { x: cx, y: cy }, fromIsPlace), b = trim(to, { x: cx, y: cy }, !fromIsPlace);
+  return { d: `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`, a, b, c: { x: cx, y: cy } };
+}
+
+function render() {
+  const en = enabled(net, M);
+  const deadNow = !en.length;
+  let s = `<svg class="net-svg ${deadNow && !net.esFinal(M) ? 'dead' : ''}" viewBox="${net.viewBox}" id="netSvg">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>`;
+  net.trans.forEach(t => {
+    for (const [p, w] of Object.entries(t.in)) { const P = net.places[pidx(net, p)]; s += `<path class="arc" marker-end="url(#ar)" d="${arcPath(P, t, true).d}"/>`; }
+    for (const [p, w] of Object.entries(t.out)) { const P = net.places[pidx(net, p)]; s += `<path class="arc" marker-end="url(#ar)" d="${arcPath(t, P, false).d}"/>`; }
+  });
+  net.places.forEach((p, i) => {
+    s += `<g class="place"><circle class="body" cx="${p.x}" cy="${p.y}" r="${PR}"/>${tokens(p, M[i])}
+      <text x="${p.x}" y="${p.y + PR + 16}" text-anchor="middle">${label(p)}</text></g>`;
+  });
+  net.trans.forEach((t, i) => {
+    const on = en.includes(i);
+    s += `<g class="trans ${on ? 'en' : ''}" data-t="${i}"><rect x="${t.x - TW / 2}" y="${t.y - TH / 2}" width="${TW}" height="${TH}"/>
+      <text class="lbl" x="${t.x + TW / 2 + 6}" y="${t.y + 4}">${t.id}</text></g>`;
+  });
+  $('netWrap').innerHTML = s + '</svg>';
+  document.querySelectorAll('#netSvg .trans.en').forEach(g => g.addEventListener('click', () => fireAnimated(+g.dataset.t)));
+
+  $('seq').innerHTML = seq.length ? seq.map(i => `<span class="chip">${net.trans[i].id}</span>`).join('') : '<span class="small">Todavía no disparaste ninguna transición.</span>';
+  $('curMarking').textContent = markingTxt(M);
+  $('undo').disabled = !hist.length;
+
+  const st = $('status');
+  const done = net.mision.check([...hist, M], M, net);
+  if (deadNow && !net.esFinal(M)) {
+    st.className = 'result bad';
+    st.innerHTML = `<strong>Marcado muerto:</strong> ninguna transición está habilitada. ${netKey === 'grupo' ? 'Ana tiene la 10 y espera la 11; Beto tiene la 11 y espera la 10. Ninguno va a soltar lo que tiene: <strong>deadlock</strong>. ¡Misión cumplida!' : ''}`;
+  } else if (done) {
+    st.className = 'result ok'; st.innerHTML = '<strong>¡Misión cumplida!</strong>';
+  } else if (deadNow) {
+    st.className = 'result ok'; st.innerHTML = 'Llegaste al estado final: no queda nada por hacer.';
+  } else st.className = 'result';
+  renderRG();
+}
+function tokens(p, n) {
+  if (n === 0) return '';
+  if (n > 4) return `<text class="cnt" x="${p.x}" y="${p.y + 5}" text-anchor="middle">${n}</text>`;
+  const pos = { 1: [[0, 0]], 2: [[-7, 0], [7, 0]], 3: [[-7, 5], [7, 5], [0, -7]], 4: [[-7, -7], [7, -7], [-7, 7], [7, 7]] }[n];
+  return pos.map(([dx, dy]) => `<circle class="tok" cx="${p.x + dx}" cy="${p.y + dy}" r="5"/>`).join('');
+}
+
+function fireAnimated(ti) {
+  if (busy) return;
+  busy = true;
+  const t = net.trans[ti];
+  const travel = (pairs, ms) => new Promise(res => {
+    const svg = $('netSvg');
+    const dots = pairs.map(([a, b]) => { const c = document.createElementNS(SVGNS, 'circle'); c.setAttribute('r', 6); c.setAttribute('class', 'anim-tok'); svg.appendChild(c); return { c, a, b }; });
+    const t0 = performance.now();
+    (function frame(now) {
+      const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      dots.forEach(({ c, a, b }) => { c.setAttribute('cx', a.x + (b.x - a.x) * e); c.setAttribute('cy', a.y + (b.y - a.y) * e); });
+      if (k < 1) requestAnimationFrame(frame); else { dots.forEach(d => d.c.remove()); res(); }
+    })(t0);
+  });
+  // Los tokens de entrada salen de sus lugares, viajan a la transición y de ahí a los lugares de salida
+  const sinEntradas = M.slice(); for (const [p, w] of Object.entries(t.in)) sinEntradas[pidx(net, p)] -= w;
+  const antes = M;
+  M = sinEntradas; render(); M = antes;
+  const ins = Object.keys(t.in).map(p => [net.places[pidx(net, p)], t]);
+  const outs = Object.keys(t.out).map(p => [t, net.places[pidx(net, p)]]);
+  (async () => {
+    await travel(ins, 320);
+    await travel(outs, 320);
+    hist.push(M); M = fire(net, M, ti); seq.push(ti); busy = false; render();
+  })();
+}
+
+function undo() { if (!hist.length || busy) return; M = hist.pop(); seq.pop(); render(); }
+
+/* -------- Grafo de alcance -------- */
+function renderRG() {
+  const curIdx = R.index.get(M.join(','));
+  const layers = [];
+  R.nodes.forEach((n, i) => (layers[n.depth] = layers[n.depth] || []).push(i));
+  const DX = 54, DY = 62, PAD = 30;
+  const width = Math.max(...layers.map(l => l.length)) * DX + PAD * 2;
+  const height = layers.length * DY + PAD;
+  const pos = {};
+  layers.forEach((l, d) => l.forEach((i, k) => { pos[i] = { x: PAD + (width - PAD * 2) / 2 - (l.length - 1) * DX / 2 + k * DX, y: PAD + d * DY }; }));
+  const hlEdges = new Set();
+  if (seq.length) {
+    let m = m0(net);
+    for (const ti of seq) { const f = R.index.get(m.join(',')); m = fire(net, m, ti); hlEdges.add(f + '>' + R.index.get(m.join(','))); }
+  }
+  let s = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+  R.edges.forEach(e => {
+    const a = pos[e.from], b = pos[e.to];
+    const back = R.nodes[e.to].depth <= R.nodes[e.from].depth;
+    const d = back ? `M${a.x},${a.y} Q${(a.x + b.x) / 2 + 40},${(a.y + b.y) / 2} ${b.x},${b.y}` : `M${a.x},${a.y} L${b.x},${b.y}`;
+    s += `<path class="edge ${hlEdges.has(e.from + '>' + e.to) ? 'hl' : ''}" d="${d}"><title>${net.trans[e.t].id}</title></path>`;
+  });
+  R.nodes.forEach((n, i) => {
+    const cls = ['node', R.dead.includes(i) && !n.final ? 'dead' : '', n.final ? 'final' : '', i === curIdx ? 'cur' : ''].join(' ');
+    s += `<g class="${cls}" data-i="${i}"><circle cx="${pos[i].x}" cy="${pos[i].y}" r="14"/><text x="${pos[i].x}" y="${pos[i].y + 3}" text-anchor="middle">M${i}</text></g>`;
+  });
+  $('rg').innerHTML = s + '</svg>';
+  $('rg').querySelectorAll('.node').forEach(g => {
+    const i = +g.dataset.i;
+    g.addEventListener('mouseenter', () => $('rgHover').textContent = `M${i}: ${markingTxt(R.nodes[i].m)}`);
+    g.addEventListener('click', () => jumpTo(i));
+  });
+  const muertos = R.dead.filter(i => !R.nodes[i].final).length;
+  $('rgSummary').innerHTML = `${R.nodes.length} marcados alcanzables · ${R.edges.length} disparos posibles · ` +
+    (muertos ? `<strong style="color:var(--bad)">${muertos} marcado(s) muerto(s)</strong>` : '<strong style="color:var(--ok)">ningún marcado muerto</strong>') +
+    (R.truncated ? ' (exploración truncada)' : '');
+  if (curIdx !== undefined) $('rgHover').textContent = `M${curIdx} (actual): ${markingTxt(M)}`;
+}
+// Saltar a un marcado: reconstruye un camino corto desde M0 con BFS sobre las aristas
+function jumpTo(target) {
+  if (busy) return;
+  const prev = new Map([[0, null]]), q = [0];
+  while (q.length) {
+    const u = q.shift(); if (u === target) break;
+    for (const e of R.edges) if (e.from === u && !prev.has(e.to)) { prev.set(e.to, e); q.push(e.to); }
+  }
+  const path = []; let v = target;
+  while (prev.get(v)) { const e = prev.get(v); path.unshift(e.t); v = e.from; }
+  M = m0(net); hist = []; seq = [];
+  for (const ti of path) { hist.push(M); M = fire(net, M, ti); seq.push(ti); }
+  render();
+}
+
+/* -------- Desafíos -------- */
+function renderQuestions() {
+  $('questions').innerHTML = net.preguntas.map((q, i) => `<div class="q">
+      <p style="margin-bottom:8px"><strong>${q.texto}</strong></p>
+      ${q.tipo === 'sino'
+        ? `<div class="row"><button data-q="${i}" data-a="si">Sí</button><button data-q="${i}" data-a="no">No</button></div>`
+        : `<div class="row"><input type="number" min="0" id="qn${i}"><button data-q="${i}" data-a="num">Responder</button></div>`}
+      <div class="result" id="qr${i}"></div></div>`).join('');
+  $('questions').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.q, q = net.preguntas[i], correcta = q.respuesta(R);
+    let ok;
+    if (q.tipo === 'sino') ok = (b.dataset.a === 'si') === correcta;
+    else ok = +$('qn' + i).value === correcta;
+    const r = $('qr' + i);
+    r.className = 'result ' + (ok ? 'ok' : 'bad');
+    r.innerHTML = (ok ? '<strong>¡Correcto!</strong> ' : `<strong>No.</strong> ${q.tipo === 'num' ? 'La respuesta es ' + correcta + '. ' : ''}`) + q.expl + ' <span class="small">Lo verificamos recorriendo el grafo de alcance.</span>';
+  }));
+}
+
+$('netTabs').innerHTML = TABS.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join('');
+$('netTabs').addEventListener('click', e => { if (e.target.dataset.k) setNet(e.target.dataset.k); });
+$('reset').onclick = () => { if (!busy) reset(); };
+$('undo').onclick = undo;
+setNet('butaca');
+</script>
+</body>
+</html>
