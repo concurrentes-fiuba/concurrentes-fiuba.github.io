@@ -30,6 +30,7 @@
         <link rel="stylesheet" href="ayu-highlight.css">
 
         <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="theme/ocultar-practica.css">
 
 
         <!-- Provide site root to javascript -->
@@ -2010,6 +2011,771 @@ An Actor-Based Programming System, Roy J. Byrd, Stephen E. Smith, S. Peter de Jo
 </ul>
 </li>
 </ul>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="práctica-entrada-crítica"><a class="header" href="#práctica-entrada-crítica">Práctica: Entrada Crítica</a></h1>
+<p>Esta guía reúne toda la práctica de la materia. La mayoría de los ejercicios no requieren programar: se resuelven en papel, con diagramas, con pequeñas actividades tipo juego en clase, o con experiencias interactivas en el navegador. Cada clase cierra con un <strong>ejercicio de programación</strong> en Rust sobre el mismo caso. El objetivo es afianzar <strong>las ideas</strong> detrás de cada modelo de concurrencia y, sobre todo, entender <strong>para qué se usan</strong>: qué problema real resuelven y qué pasa si no se usan.</p>
+<h2 id="el-caso"><a class="header" href="#el-caso">El caso</a></h2>
+<p><strong>Entrada Crítica</strong> es una ticketera ficticia. Le acaban de encargar la venta del recital de <strong>Los Concurrentes</strong> en un estadio de <strong>40.000 butacas</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Sector</th><th>Butacas</th></tr></thead><tbody>
+<tr><td>Campo</td><td>20.000</td></tr>
+<tr><td>Platea A</td><td>8.000</td></tr>
+<tr><td>Platea B</td><td>8.000</td></tr>
+<tr><td>Palco</td><td>4.000</td></tr>
+</tbody></table>
+</div>
+<p>La venta abre a las <strong>10:00</strong> y se estima que habrá <strong>300.000 personas</strong> intentando comprar. Cada persona puede comprar hasta <strong>4 entradas</strong>.</p>
+<p>La primera versión de Entrada Crítica es un único servidor con una base de datos. Clase a clase, el sistema va a ir creciendo y apareciendo problemas nuevos. Cada concepto de la materia aparece como <strong>la respuesta a un problema que Entrada Crítica tiene enfrente</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Clase</th><th>Qué le pasa a Entrada Crítica</th><th>Experiencia interactiva</th></tr></thead><tbody>
+<tr><td><a href="practica/./01-introduccion.html">1. Introducción</a></td><td>Se vende la misma butaca dos veces</td><td><a href="practica/../interactivos/01-scheduler.html">El scheduler malicioso</a></td></tr>
+<tr><td><a href="practica/./02-fork-join.html">2. Fork-Join</a></td><td>Hay que generar 40.000 entradas y los reportes de venta</td><td><a href="practica/../interactivos/02-fork-join.html">Repartí el estadio</a></td></tr>
+<tr><td><a href="practica/./03-locks.html">3. Corrección y locks</a></td><td>Arreglar la sobreventa sin que el sistema se vuelva lentísimo</td><td><a href="practica/../interactivos/03-locks.html">Rompé el algoritmo</a></td></tr>
+<tr><td><a href="practica/./04-sincronizacion.html">4. Sincronización</a></td><td>Cola virtual, límites de la pasarela de pago, emisión de entradas</td><td><a href="practica/../interactivos/04-sincronizacion.html">Coordinar sin trabarse</a></td></tr>
+<tr><td><a href="practica/./05-petri.html">5. Redes de Petri</a></td><td>Verificar el flujo de compra antes de construirlo</td><td><a href="practica/../interactivos/05-petri.html">Redes de Petri</a></td></tr>
+<tr><td><a href="practica/./06-mensajes-actores.html">6. Pasaje de mensajes y actores</a></td><td>Rediseño: cada show es un actor dueño de sus butacas</td><td><a href="practica/../interactivos/06-mensajes-actores.html">Mailboxes y actores</a></td></tr>
+<tr><td><a href="practica/./07-sockets-async.html">7. Sockets y async</a></td><td>300.000 personas conectadas por la red esperando que abra la venta</td><td><a href="practica/../interactivos/07-sockets-async.html">Sockets y async</a></td></tr>
+<tr><td><a href="practica/./08-exclusion-distribuida.html">8. Exclusión mutua distribuida</a></td><td>Varias réplicas y tareas que deben correr una sola vez</td><td><a href="practica/../interactivos/08-exclusion-distribuida.html">Una sola vez</a></td></tr>
+<tr><td><a href="practica/./09-lider.html">9. Elección de líder</a></td><td>Réplicas de la base: un solo escritor, resiliencia ante caídas</td><td><a href="practica/../interactivos/09-lider.html">Un solo escritor</a></td></tr>
+<tr><td><a href="practica/./10-transacciones.html">10. Transacciones</a></td><td>Butaca + pago + entrada: todo o nada</td><td><a href="practica/../interactivos/10-transacciones.html">Todo o nada</a></td></tr>
+<tr><td><a href="practica/./11-ambientes.html">11. Ambientes distribuidos</a></td><td>Avisar a 200 nodos del país que un sector se agotó</td><td><a href="practica/../interactivos/11-ambientes.html">Avisar a todos</a></td></tr>
+</tbody></table>
+</div>
+<h2 id="cómo-leer-los-ejercicios"><a class="header" href="#cómo-leer-los-ejercicios">Cómo leer los ejercicios</a></h2>
+<ul>
+<li>📝 <strong>Papel</strong>: se resuelve escribiendo, dibujando un diagrama o completando una tabla.</li>
+<li>🧩 <strong>Actividad / puzzle</strong>: se juega en clase (con fichas, tarjetas o roles) o con una pequeña herramienta visual.</li>
+<li>🖱️ <strong>Experiencia interactiva</strong>: cada clase tiene una página para explorar los conceptos con clics y animaciones. Al principio de cada clase se indica qué parte de la experiencia acompaña a cada ejercicio. Conviene intentar el ejercicio primero y usar la experiencia para comprobar o profundizar.</li>
+<li>💻 <strong>Programación</strong>: el ejercicio de código de la clase. Además de lo que hay que construir, indica <strong>qué tenés que poder explicar</strong> sobre tu solución: los quizzes incluyen preguntas sobre tu propio código, y se apoyan en esos puntos.</li>
+<li>💬 <strong>Para discutir</strong>: preguntas abiertas, sin una única respuesta correcta. Lo importante es justificar la decisión.</li>
+</ul>
+<p>Muchos ejercicios proponen que <strong>vos seas el scheduler</strong>: elegís qué proceso avanza en cada paso y tu objetivo es romper el sistema. Si encontrás aunque sea un intercalado que lo rompe, el sistema es incorrecto. Las experiencias interactivas te dejan hacer exactamente eso.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="1-introducción-la-butaca-vendida-dos-veces"><a class="header" href="#1-introducción-la-butaca-vendida-dos-veces">1. Introducción: la butaca vendida dos veces</a></h1>
+<blockquote>
+<p><strong>Qué pasó en Entrada Crítica:</strong> el día de la preventa, dos personas recibieron una entrada para la misma butaca (Platea A, fila 3, butaca 12). A las dos se les cobró.</p>
+</blockquote>
+<p>La primera versión de Entrada Crítica atiende cada compra en un thread distinto, con este código:</p>
+<pre><code>comprar(cliente, butaca):
+  1. estado = leer(butaca)
+  2. si estado == LIBRE:
+  3.     cobrar(cliente)
+  4.     escribir(butaca, VENDIDA, cliente)
+</code></pre>
+<p>Cada línea se considera una instrucción atómica.</p>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/01-scheduler.html">El scheduler malicioso</a>.</strong> Elegí qué proceso avanza en cada paso, compará con lo que hace el scheduler del sistema operativo y recorré todos los intercalados posibles.</p>
+<ul>
+<li><strong>1.1:</strong> escenario «La butaca vendida dos veces», modos 1 y 3.</li>
+<li><strong>1.2:</strong> escenario «El contador que miente».</li>
+<li><strong>Actividad:</strong> modo «Vos sos el scheduler».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios"><a class="header" href="#ejercicios">Ejercicios</a></h2>
+<p><strong>1.1 📝 Encontrá la sobreventa.</strong> Ana y Beto compran la misma butaca al mismo tiempo.</p>
+<p>a. Escribí un intercalado de las instrucciones de ambos que termine con los dos cobrados.</p>
+<p>b. Escribí un intercalado donde todo salga bien.</p>
+<p>c. ¿Cuántos intercalados posibles hay en total si los dos ejecutan las 4 líneas?</p>
+<p>d. Enunciá la condición general: ¿qué tiene que pasar para que haya sobreventa? (Pista: no hace falta enumerar los intercalados uno por uno).</p>
+<p>e. ¿Quién es el dueño final de la butaca en tu intercalado de (a)? ¿Qué le dirías al otro cliente?</p>
+<p><strong>1.2 📝 El contador que miente.</strong> Entrada Crítica lleva la cuenta de entradas vendidas con <code>vendidas = vendidas + 1</code>, que en realidad son tres instrucciones: <code>load</code>, <code>add</code>, <code>store</code>. Tres boleterías venden 100 entradas cada una.</p>
+<p>a. ¿Cuál es el valor máximo que puede quedar en <code>vendidas</code>? ¿Y el mínimo? Mostrá el intercalado que lleva al mínimo.</p>
+<p>b. Con ese número, Entrada Crítica le liquida el dinero a la banda y declara impuestos. ¿Qué consecuencias tiene que el contador quede por debajo de lo real?</p>
+<p><strong>1.3 📝 ¿Para qué quiere concurrencia Entrada Crítica?</strong> Para cada necesidad, indicá cuál es la motivación principal (que el sistema <strong>responda</strong> mientras hace otra cosa, atender <strong>mucha gente a la vez</strong>, o <strong>terminar antes</strong> usando más procesadores) y qué recurso se comparte, si hay alguno.</p>
+<div class="table-wrapper"><table><thead><tr><th>Necesidad</th><th>Motivación</th><th>Recurso compartido</th></tr></thead><tbody>
+<tr><td>La página sigue respondiendo mientras se procesa el pago</td><td></td><td></td></tr>
+<tr><td>Atender a 300.000 personas a las 10:00</td><td></td><td></td></tr>
+<tr><td>Generar los 40.000 PDF de las entradas con su QR</td><td></td><td></td></tr>
+<tr><td>Mandar mails de confirmación</td><td></td><td></td></tr>
+<tr><td>Mostrar el mapa de la sala actualizado</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<h2 id="-actividad-el-scheduler-malicioso"><a class="header" href="#-actividad-el-scheduler-malicioso">🧩 Actividad: el scheduler malicioso</a></h2>
+<p>Dos estudiantes son Ana y Beto. Cada uno tiene 4 tarjetas con sus instrucciones. Un tercer estudiante es el <strong>scheduler</strong>: en cada turno elige quién ejecuta su próxima tarjeta. El pizarrón es la memoria compartida (el estado de la butaca).</p>
+<ul>
+<li>Ronda 1: el scheduler gana si logra la sobreventa.</li>
+<li>Ronda 2: el scheduler gana si logra que <strong>todo salga bien</strong>.</li>
+<li>Para discutir: ¿cuál de las dos rondas representa lo que hace el sistema operativo? ¿Podemos confiar en que "casi nunca" pase lo de la ronda 1?</li>
+</ul>
+<h2 id="-ejercicio-de-programación-la-boletería-en-rust"><a class="header" href="#-ejercicio-de-programación-la-boletería-en-rust">💻 Ejercicio de programación: la boletería en Rust</a></h2>
+<p>Reproducí en Rust los dos problemas de esta clase y comprobá qué te deja hacer el compilador y qué no.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Modelá la sala como un vector de butacas compartido entre threads (<code>Arc&lt;Mutex&lt;Vec&lt;Estado&gt;&gt;&gt;</code>). Lanzá 8 threads que intenten comprar butacas al azar con la lógica de la clase: primero leen el estado y, <strong>en otra sección crítica</strong>, lo escriben. Simulá el cobro con un <code>sleep</code> corto entre ambas.</li>
+<li>Contá cuántas butacas quedaron vendidas a más de un comprador. Ejecutalo varias veces y registrá los resultados.</li>
+<li>Implementá el contador de ventas con un <code>AtomicUsize</code> usando <code>load</code> y <code>store</code> por separado, y después con <code>fetch_add</code>. Compará el valor final en cada caso.</li>
+<li>Intentá escribir una versión con un <code>Vec</code> compartido <strong>sin</strong> <code>Mutex</code> entre varios threads. Guardá el error del compilador.</li>
+<li>Corregí la compra para que no haya sobreventa.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Por qué el compilador rechazó el punto 4 y aceptó el punto 1, si los dos tienen un error de concurrencia.</li>
+<li>La diferencia entre <em>data race</em> y <em>race condition</em>, señalando cada una en tu código.</li>
+<li>Qué intercalado concreto produce la sobreventa en tu programa.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="2-fork-join-generar-40000-entradas"><a class="header" href="#2-fork-join-generar-40000-entradas">2. Fork-Join: generar 40.000 entradas</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> terminó la venta. Ahora hay que generar el PDF con QR de cada entrada, calcular la recaudación por sector y buscar posibles revendedores. Todo eso es mucho cómputo, pero con datos que ya no cambian.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/02-fork-join.html">Repartí el estadio</a>.</strong> Asigná sectores a núcleos, ajustá qué tan chico partir el trabajo, mirá el work stealing en acción y chocá con la ley de Amdahl.</p>
+<ul>
+<li><strong>2.1:</strong> pestaña «Amdahl».</li>
+<li><strong>2.3:</strong> pestaña «¿Qué tan chico partir?».</li>
+<li><strong>Puzzle:</strong> pestañas «Asignar sectores a núcleos» y «Work stealing».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-1"><a class="header" href="#ejercicios-1">Ejercicios</a></h2>
+<p><strong>2.1 📝 ¿Vale la pena comprar más núcleos?</strong> Generar cada PDF lleva 50 ms de CPU. Al final hay que armar un único archivo comprimido con todas las entradas, paso que es secuencial y tarda 100 s.</p>
+<p>a. ¿Cuánto tarda todo el proceso con 1 núcleo?</p>
+<p>b. ¿Cuánto tarda con 8 núcleos? ¿Y con 32? ¿Y con infinitos núcleos? Calculá el speedup en cada caso.</p>
+<p>c. Una máquina de 32 núcleos cuesta 4 veces lo que una de 8. ¿Conviene? ¿Qué parte del proceso convendría mejorar primero?</p>
+<p><strong>2.2 📝 ¿Se puede partir?</strong> Para cada tarea, decidí si se puede resolver con fork-join. Si se puede, indicá <strong>cómo partirías</strong> el trabajo y <strong>cómo se combinan</strong> los resultados. Si no se puede, explicá qué lo impide.</p>
+<p>a. Recaudación total por sector.</p>
+<p>b. Generar los PDF de las entradas.</p>
+<p>c. Detectar compradores que superaron el límite de 4 entradas sumando compras en varios sectores. (Ojo: ¿partir por sector sirve?)</p>
+<p>d. Asignar butacas contiguas a grupos de amigos, en orden de llegada.</p>
+<p>e. Un mapa de calor del estadio que muestra qué zonas se vendieron más rápido, suavizado con un <em>blur</em>: el valor de cada butaca es el promedio con sus vecinas.</p>
+<p><strong>2.3 📝 El árbol de tareas.</strong> La recaudación se calcula partiendo recursivamente el listado de ventas en mitades hasta tener 16 bloques. Procesar un bloque (hoja) lleva 1 s y combinar dos resultados lleva 0,1 s.</p>
+<p>a. Dibujá el árbol de tareas.</p>
+<p>b. Calculá el <strong>trabajo</strong> (tiempo total si hay un solo procesador) y el <strong>span</strong> (camino más largo de la raíz a una hoja).</p>
+<p>c. ¿Cuál es el speedup máximo posible, aunque haya infinitos procesadores?</p>
+<p>d. Si se cortara la recursión en 4 bloques en vez de 16, ¿qué cambia? ¿Y en 1.000.000 de bloques, si cada <code>fork</code> tiene un costo fijo?</p>
+<h2 id="-puzzle-repartir-el-estadio"><a class="header" href="#-puzzle-repartir-el-estadio">🧩 Puzzle: repartir el estadio</a></h2>
+<p>Hay 4 workers y hay que generar las entradas de los 4 sectores (Campo 20.000, Platea A 8.000, Platea B 8.000, Palco 4.000).</p>
+<ol>
+<li>Asigná un sector a cada worker y dibujá el diagrama de Gantt. ¿Cuánto tiempo quedan ociosos los workers?</li>
+<li>Repartí de nuevo, ahora pudiendo dividir sectores en bloques de 2.000 butacas. ¿Mejora?</li>
+<li><strong>Work stealing en el aula:</strong> cada estudiante es un worker con un mazo de cartas-tarea. Cuando se queda sin cartas, puede robarle la mitad del mazo a otro. Comparar el tiempo total con un reparto fijo.</li>
+</ol>
+<p>💬 ¿Por qué generar las entradas en paralelo no tiene el problema de la butaca vendida dos veces de la clase 1? ¿Qué condición tienen que cumplir las tareas para que fork-join sea correcto sin agregar nada? En la clase 3 vamos a ver qué hacer cuando esa condición no se cumple.</p>
+<h2 id="-ejercicio-de-programación-el-reporte-de-ventas"><a class="header" href="#-ejercicio-de-programación-el-reporte-de-ventas">💻 Ejercicio de programación: el reporte de ventas</a></h2>
+<p>Después de la venta hay que procesar el registro completo de ventas.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Escribí un generador que produzca un archivo JSONL de <strong>al menos 4 GB</strong> con ventas ficticias: comprador, sector, butaca, monto y hora.</li>
+<li>Con <code>rayon</code>, calculá en un solo recorrido:
+<ul>
+<li>la recaudación por sector;</li>
+<li>los 10 compradores que más gastaron;</li>
+<li>los compradores que superaron el límite de 4 entradas.</li>
+</ul>
+</li>
+<li>Ejecutalo con 1, 2, 4 y 8 threads (configurando el pool de <code>rayon</code>) y medí el tiempo total, el tiempo de lectura y el uso de memoria.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo partiste el trabajo y cómo combinás los resultados parciales, y por qué el resultado no depende del orden en que terminan las tareas.</li>
+<li>Por qué el speedup no es lineal: qué parte del proceso es secuencial y qué dice la ley de Amdahl con tus números.</li>
+<li>Qué cambio en tu código introduciría una race condition o arruinaría el rendimiento.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>rayon</code> (<code>par_bridge</code>, <code>fold</code> y <code>reduce</code>), <code>serde_json</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="3-corrección-y-locks-arreglar-la-sobreventa"><a class="header" href="#3-corrección-y-locks-arreglar-la-sobreventa">3. Corrección y locks: arreglar la sobreventa</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> después del incidente de la butaca doble, hay que garantizar que nunca vuelva a pasar. Pero la venta no puede volverse lenta: si 300.000 personas esperan, cada segundo cuenta.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/03-locks.html">Rompé el algoritmo</a>.</strong> Jugá de scheduler contra algoritmos de exclusión mutua, elegí el tamaño del lock y destrabá compras en grupo.</p>
+<ul>
+<li><strong>3.3:</strong> pestaña «¿Qué tan grande el lock?».</li>
+<li><strong>3.4:</strong> pestaña «Compras en grupo».</li>
+<li><strong>Puzzle:</strong> pestaña «Rompé el algoritmo».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-2"><a class="header" href="#ejercicios-2">Ejercicios</a></h2>
+<p><strong>3.1 📝 Safety o liveness.</strong> Clasificá cada requisito de Entrada Crítica como propiedad de <em>safety</em> (algo malo nunca pasa) o de <em>liveness</em> (algo bueno eventualmente pasa).</p>
+<p>a. Ninguna butaca tiene dos dueños.</p>
+<p>b. Si pagaste, eventualmente recibís tu entrada.</p>
+<p>c. Nunca se cobra sin emitir una entrada.</p>
+<p>d. Todo el que está en la fila eventualmente puede intentar comprar.</p>
+<p>e. Nadie compra más de 4 entradas.</p>
+<p>f. El sistema nunca queda trabado sin poder avanzar.</p>
+<p>Elegí uno de <em>safety</em> y uno de <em>liveness</em> y explicá cómo verificarías en producción que se está cumpliendo. ¿Cuál es más fácil de verificar?</p>
+<p><strong>3.2 📝 Post-mortems.</strong> Para cada incidente, indicá qué propiedad se violó y proponé una causa posible.</p>
+<p>a. A los 5 minutos de abrir la venta, nadie pudo comprar más. Los servidores estaban al 0% de CPU.</p>
+<p>b. Los usuarios de la web compraban sin problemas, pero los de la app casi nunca lo lograban.</p>
+<p>c. Dos personas con la misma butaca (otra vez).</p>
+<p>d. Los servidores estaban al 100% de CPU, pero todos los pedidos respondían "intente más tarde".</p>
+<p><strong>3.3 📝 ¿Qué tan grande el lock?</strong> Una compra tarda 1 segundo, del cual 800 ms son el cobro. Se evalúan tres opciones:</p>
+<ul>
+<li>A: un único lock para toda la sala.</li>
+<li>B: un lock por sector.</li>
+<li>C: un lock por butaca.</li>
+</ul>
+<p>a. Con la opción A, ¿cuántas compras por segundo se pueden hacer? ¿Cuánto tarda en venderse el estadio?</p>
+<p>b. ¿Qué mejora con B y con C? ¿Qué se complica?</p>
+<p>c. ¿Hace falta tener el lock tomado durante el cobro? Proponé un estado intermedio para la butaca que permita soltar el lock antes de cobrar. ¿Qué nuevo problema aparece? (Pista: ¿qué pasa si el cliente nunca termina de pagar?)</p>
+<p>d. Si el lock solo se tiene 5 ms, ¿cuánto tarda en venderse el estadio con la opción A?</p>
+<p><strong>3.4 📝 Compras en grupo.</strong> Con un lock por butaca, Ana quiere las butacas 10 y 11, y Beto quiere las 11 y 10. Cada uno toma los locks en el orden en que eligió las butacas.</p>
+<p>a. Mostrá un intercalado que lleve a deadlock.</p>
+<p>b. ¿Cuáles de las cuatro condiciones de Coffman se cumplen? ¿Cuál es más barata de romper en este caso?</p>
+<p>c. Proponé una regla simple que lo evite, y explicá por qué funciona para grupos de cualquier tamaño.</p>
+<h2 id="-puzzle-rompé-el-algoritmo"><a class="header" href="#-puzzle-rompé-el-algoritmo">🧩 Puzzle: rompé el algoritmo</a></h2>
+<p>Antes de tener locks del sistema operativo, dos boleterías intentan coordinarse solamente con variables compartidas. Para cada versión, jugá de scheduler e intentá que <strong>las dos boleterías vendan la misma butaca a la vez</strong>, que <strong>queden trabadas</strong>, o que <strong>una nunca pueda vender</strong>.</p>
+<pre><code>// Versión 1: turnos
+loop:
+    esperar hasta que turno == yo
+    vender()
+    turno = otro
+
+// Versión 2: banderas
+loop:
+    esperar hasta que quiere[otro] == false
+    quiere[yo] = true
+    vender()
+    quiere[yo] = false
+
+// Versión 3: banderas, al revés
+loop:
+    quiere[yo] = true
+    esperar hasta que quiere[otro] == false
+    vender()
+    quiere[yo] = false
+</code></pre>
+<p>💬 La versión 1 nunca vende doble, pero ¿qué pasa si una boletería cierra a la noche y la otra sigue abierta?</p>
+<h2 id="-ejercicio-de-programación-la-sala-con-locks"><a class="header" href="#-ejercicio-de-programación-la-sala-con-locks">💻 Ejercicio de programación: la sala con locks</a></h2>
+<p>Implementá el corazón de la venta: la sala de butacas compartida entre muchos threads de compra.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Implementá una <code>Sala</code> con tres operaciones: <code>reservar(butaca, cliente)</code>, <code>confirmar(butaca, cliente)</code> y <code>liberar_vencidas()</code>. Una reserva vence si no se confirma en un tiempo dado.</li>
+<li>Simulá 500 compradores en threads. Cada compra reserva, cobra (un <code>sleep</code> de 50 ms que a veces falla) y confirma o libera.</li>
+<li>Implementá tres versiones de la protección: un lock para toda la sala, un lock por sector y un lock por butaca. Medí cuántas compras por segundo logra cada una, con el cobro dentro y fuera del lock.</li>
+<li>Agregá compras en grupo (varias butacas a la vez). Primero tomando los locks en el orden en que se eligieron las butacas, hasta reproducir un deadlock, y después con un orden global.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Qué invariante protege cada lock de tu solución, y qué intercalado concreto lo rompería si lo sacaras.</li>
+<li>Por qué tu versión final no puede llegar a deadlock, con un argumento y no con "lo probé".</li>
+<li>Qué ganaste y qué complicaste al achicar la granularidad del lock.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>std::sync::{Mutex, RwLock}</code>, <code>std::time::Instant</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="4-sincronización-cola-virtual-pasarela-y-emisión"><a class="header" href="#4-sincronización-cola-virtual-pasarela-y-emisión">4. Sincronización: cola virtual, pasarela y emisión</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> el sitio no puede atender a 300.000 personas comprando a la vez, la pasarela de pago tiene un límite de transacciones simultáneas, y la emisión de entradas es más lenta que la venta. No alcanza con exclusión mutua: hay que <strong>coordinar</strong>.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/04-sincronizacion.html">Coordinar sin trabarse</a>.</strong> Manejá un semáforo con fichas, equilibrá productores y consumidores, encontrá el bug del <code>if</code> y sincronizá la apertura de la venta.</p>
+<ul>
+<li><strong>4.1 d:</strong> pestaña «Apertura a las 10:00».</li>
+<li><strong>4.2:</strong> pestaña «El semáforo de la pasarela».</li>
+<li><strong>4.4:</strong> pestañas «La cola de emisión» y «¿if o while?».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-3"><a class="header" href="#ejercicios-3">Ejercicios</a></h2>
+<p><strong>4.1 📝 Elegí la herramienta.</strong> Para cada situación, elegí el mecanismo más adecuado (semáforo contador, mutex, lock de lectura/escritura, barrera, productor-consumidor con buffer acotado, variable de condición) y justificá.</p>
+<p>a. La pasarela de pago acepta como máximo 50 transacciones simultáneas.</p>
+<p>b. La cola virtual deja entrar al sitio de compra a 2.000 personas a la vez. Cuando una sale, entra la siguiente.</p>
+<p>c. El mapa de la sala lo consultan miles de personas por segundo, pero se modifica solo cuando se vende una butaca.</p>
+<p>d. La venta abre exactamente a las 10:00, y todos los servidores tienen que haber cargado el mapa de la sala antes de abrir.</p>
+<p>e. Los servidores de venta dejan pedidos de emisión, y un grupo de workers genera los PDF.</p>
+<p>f. La pantalla "procesando tu compra" tiene que quedarse esperando hasta que la compra esté confirmada.</p>
+<p><strong>4.2 📝 Traza de un semáforo.</strong> El semáforo de la pasarela se inicializa en 3. Completá la tabla con el valor del semáforo y el conjunto de compras bloqueadas después de cada evento.</p>
+<div class="table-wrapper"><table><thead><tr><th>Evento</th><th>Valor</th><th>Bloqueadas</th></tr></thead><tbody>
+<tr><td>C1 wait</td><td></td><td></td></tr>
+<tr><td>C2 wait</td><td></td><td></td></tr>
+<tr><td>C3 wait</td><td></td><td></td></tr>
+<tr><td>C4 wait</td><td></td><td></td></tr>
+<tr><td>C5 wait</td><td></td><td></td></tr>
+<tr><td>C1 signal</td><td></td><td></td></tr>
+<tr><td>C2 signal</td><td></td><td></td></tr>
+<tr><td>C6 wait</td><td></td><td></td></tr>
+<tr><td>C3 signal</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<p>Según la definición vista en clase, al hacer <code>signal</code> se despierta a un proceso <strong>arbitrario</strong> del conjunto de bloqueados. ¿Qué problema le puede traer eso a una persona que lleva mucho tiempo esperando? ¿Cómo cambiarías la definición?</p>
+<p><strong>4.3 📝 Lectores y escritores en el mapa.</strong> Usando un lock de lectura/escritura para el mapa de la sala:</p>
+<p>a. Con 300.000 personas consultando, ¿qué le puede pasar a la operación que marca una butaca como vendida?</p>
+<p>b. ¿Qué es peor para Entrada Crítica: que el mapa muestre una butaca libre que ya se vendió, o que la venta quede esperando? ¿Cómo influye eso en la política de prioridades?</p>
+<p><strong>4.4 📝 La cola de emisión.</strong> Las ventas llegan en el pico a 500 por segundo y los workers generan 200 PDF por segundo. El buffer entre ambos tiene capacidad para 10.000 pedidos.</p>
+<p>a. ¿Cuánto tarda en llenarse el buffer?</p>
+<p>b. ¿Qué le pasa a la venta cuando el buffer está lleno? ¿Y si el buffer fuera infinito?</p>
+<p>c. Escribí en pseudocódigo un monitor <code>ColaEmision</code> con operaciones <code>encolar</code> y <code>desencolar</code>, usando variables de condición.</p>
+<p>d. Cuando se encola un pedido, ¿alcanza con despertar a un solo worker o hay que despertar a todos? ¿Por qué?</p>
+<p><strong>4.5 📝 El orden de cada compra.</strong> Tres procesos se encargan de reservar, cobrar y emitir. Para cada compra, el cobro debe hacerse después de la reserva, y la emisión después del cobro. Dibujá el grafo de precedencia y resolvelo con semáforos. ¿Con qué valor inicializás cada uno?</p>
+<h2 id="-actividad-el-estacionamiento-del-estadio"><a class="header" href="#-actividad-el-estacionamiento-del-estadio">🧩 Actividad: el estacionamiento del estadio</a></h2>
+<p>El estacionamiento tiene 5 lugares. Sobre la mesa hay 5 fichas (el semáforo). Cada estudiante es un auto: para entrar toma una ficha y, si no hay, hace fila. Para salir, deja la ficha.</p>
+<ul>
+<li>Variante 1: hay 2 lugares para autos con discapacidad. ¿Cuántos semáforos hacen falta?</li>
+<li>Variante 2: un micro ocupa 3 lugares. ¿Qué le puede pasar al micro si entran autos todo el tiempo?</li>
+</ul>
+<h2 id="-ejercicio-de-programación-coordinar-la-venta"><a class="header" href="#-ejercicio-de-programación-coordinar-la-venta">💻 Ejercicio de programación: coordinar la venta</a></h2>
+<p>Construí tres mecanismos de coordinación de Entrada Crítica usando solo <code>Mutex</code>, <code>Condvar</code> y <code>Barrier</code>, sin canales.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li><strong>La pasarela:</strong> la biblioteca estándar de Rust no tiene semáforos. Implementá uno con <code>Mutex</code> y <code>Condvar</code>, y usalo para que nunca haya más de 5 cobros simultáneos.</li>
+<li><strong>La cola de emisión:</strong> implementá un buffer acotado con <code>Mutex</code> y dos <code>Condvar</code> (<code>no_llena</code> y <code>no_vacia</code>). Varios threads de venta encolan pedidos y varios workers generan las entradas (simulá el PDF con un <code>sleep</code>). Mostrá qué pasa cuando las ventas son más rápidas que la emisión.</li>
+<li><strong>La apertura de las 10:00:</strong> cuatro servidores cargan el mapa de la sala con tiempos distintos y ninguno puede empezar a vender hasta que todos terminaron. Resolvelo con <code>std::sync::Barrier</code>.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Qué condición espera cada <code>Condvar</code> de tu solución y por qué la verificás con <code>while</code> y no con <code>if</code>.</li>
+<li>Qué invariante mantiene tu semáforo, y qué pasaría si <code>signal</code> despertara a todos los que esperan.</li>
+<li>Si tu solución puede llegar a deadlock o a starvation, con un argumento.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>std::sync::{Mutex, Condvar, Barrier}</code>, <code>Condvar::wait_while</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="5-redes-de-petri-verificar-antes-de-construir"><a class="header" href="#5-redes-de-petri-verificar-antes-de-construir">5. Redes de Petri: verificar antes de construir</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> después de varios incidentes, el equipo decide <strong>modelar</strong> el flujo de compra antes de reescribirlo. Una red de Petri permite responder preguntas como "¿puede quedar algo trabado?" o "¿cuánto puede acumularse acá?" sin escribir una línea de código.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/05-petri.html">Redes de Petri</a>.</strong> Dispará transiciones con un clic y recorré el grafo de alcance hasta encontrar los marcados muertos.</p>
+<ul>
+<li><strong>5.1:</strong> red «La vida de una butaca».</li>
+<li><strong>5.2:</strong> red «El flujo de compra».</li>
+<li><strong>5.3:</strong> red «Compras en grupo».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-4"><a class="header" href="#ejercicios-4">Ejercicios</a></h2>
+<p><strong>5.1 📝 La vida de una butaca.</strong> Una butaca puede estar libre, reservada o vendida. Desde libre se puede reservar; una reserva puede pagarse (y queda vendida) o vencer (y vuelve a estar libre); una entrada vendida puede devolverse.</p>
+<p>a. Modelá el ciclo de vida de una butaca con una red de Petri.</p>
+<p>b. ¿Puede una butaca estar reservada y vendida a la vez? Justificá usando la cantidad de tokens.</p>
+<p>c. Agregá a la red el pago de una reserva que ya venció. ¿Qué debería pasar? ¿Cómo lo modelás?</p>
+<p><strong>5.2 📝 El flujo de compra con recursos limitados.</strong> Modelá el siguiente flujo con una red:</p>
+<ul>
+<li>Hay clientes en la fila.</li>
+<li>Para entrar al sitio de compra se necesita un <strong>cupo</strong> de la cola virtual (hay 2).</li>
+<li>Para pagar se necesita una <strong>conexión a la pasarela</strong> (hay 1). Al terminar de pagar se libera la conexión, se libera el cupo y queda un pedido de emisión.</li>
+<li>Un <strong>worker de emisión</strong> (hay 1) toma un pedido y genera la entrada.</li>
+</ul>
+<p>a. Dibujá la red con 3 clientes en la fila.</p>
+<p>b. Construí el grafo de alcance.</p>
+<p>c. ¿Hay algún marcado sin transiciones habilitadas que no sea el estado final? ¿Qué significa en Entrada Crítica?</p>
+<p>d. ¿Cuántos pedidos de emisión pueden acumularse como máximo? ¿Y si hubiera 1.000 clientes? ¿Qué decisión de diseño te permite tomar esto?</p>
+<p><strong>5.3 📝 Encontrá el deadlock.</strong> Modelá las compras en grupo de la clase 3: Ana toma la butaca 10 y después la 11; Beto toma la 11 y después la 10. Cada butaca es un lugar con un token.</p>
+<p>a. Encontrá en el grafo de alcance el marcado de deadlock y la secuencia de disparos que lleva a él.</p>
+<p>b. Modificá la red para que ambos tomen las butacas en el mismo orden. Mostrá que el deadlock desapareció.</p>
+<p><strong>5.4 📝 Ida y vuelta.</strong> Traducí a una red de Petri el semáforo de la pasarela de la clase 4 (inicializado en 3, con 5 compras). ¿Qué representa cada token?</p>
+<h2 id="-puzzle-el-flujo-de-aprobación"><a class="header" href="#-puzzle-el-flujo-de-aprobación">🧩 Puzzle: el flujo de aprobación</a></h2>
+<p>Entrada Crítica vende entradas corporativas que requieren la aprobación de <strong>Ventas</strong> y de <strong>Finanzas</strong>. Cada área tiene un único analista, y cada aprobación necesita que ambos analistas revisen el pedido juntos, pero cada uno toma el pedido cuando le llega.</p>
+<ol>
+<li>Modelalo con una red de Petri con 2 pedidos.</li>
+<li>Encontrá la secuencia de disparos que traba el sistema.</li>
+<li>Proponé un cambio en el proceso (no en el código) que lo evite.</li>
+</ol>
+<p>💬 ¿En qué otros procesos, fuera del software, usarías esta herramienta?</p>
+<h2 id="-ejercicio-de-programación-el-explorador-de-alcance"><a class="header" href="#-ejercicio-de-programación-el-explorador-de-alcance">💻 Ejercicio de programación: el explorador de alcance</a></h2>
+<p>Este ejercicio es opcional. La idea es construir la herramienta que te dice si una red de Petri puede trabarse.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Representá una red de Petri con sus lugares, sus transiciones y un marcado inicial.</li>
+<li>Implementá un explorador que construya el grafo de alcance recorriendo todos los marcados posibles, y que informe:
+<ul>
+<li>los marcados sin transiciones habilitadas;</li>
+<li>la secuencia de disparos que lleva a cada uno;</li>
+<li>la cota máxima de tokens de cada lugar.</li>
+</ul>
+</li>
+<li>Cargá las redes de los ejercicios 5.2 y 5.3 y comprobá con tu programa lo que resolviste en papel.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Por qué tu explorador termina, y qué pasaría con una red no acotada.</li>
+<li>Cómo distinguís un deadlock del estado final esperado.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="6-pasaje-de-mensajes-y-actores-cada-show-es-dueño-de-sus-butacas"><a class="header" href="#6-pasaje-de-mensajes-y-actores-cada-show-es-dueño-de-sus-butacas">6. Pasaje de mensajes y actores: cada show es dueño de sus butacas</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> tantos locks se volvieron difíciles de mantener. El equipo propone un rediseño: en lugar de compartir el estado de las butacas y protegerlo, <strong>un actor por show</strong> es el único dueño de su mapa de butacas. Todo el que quiera comprar le manda un mensaje.</p>
+</blockquote>
+<p>Por ahora, cada actor es un thread que recibe sus mensajes por un canal (su mailbox) y los procesa de a uno en un loop.</p>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/06-mensajes-actores.html">Mailboxes y actores</a>.</strong> Mirá viajar los mensajes entre actores que los procesan de a uno, y provocá race conditions entre mensajes, deadlocks y backpressure.</p>
+<ul>
+<li><strong>6.1 c:</strong> escenario «Una butaca, dos compradores».</li>
+<li><strong>6.4:</strong> escenario «Backpressure».</li>
+<li><strong>6.5:</strong> escenario «Esperando dentro del handler».</li>
+<li><strong>Extra:</strong> escenario «Preguntar y después actuar».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-5"><a class="header" href="#ejercicios-5">Ejercicios</a></h2>
+<p><strong>6.1 📝 Diseñá los actores.</strong> Proponé los actores de Entrada Crítica: por ejemplo Show, Sesión de compra, Pasarela, Emisor de entradas, Notificador.</p>
+<p>a. Para cada actor, indicá qué estado privado tiene y qué mensajes recibe.</p>
+<p>b. Dibujá el diagrama de secuencia de "Ana compra las butacas 10 y 11".</p>
+<p>c. Explicá por qué ahora es <strong>imposible</strong> vender dos veces la misma butaca, aunque no haya ningún lock.</p>
+<p>d. ¿Qué pasó con el deadlock de las compras en grupo de la clase 3?</p>
+<p><strong>6.2 📝 El actor cuello de botella.</strong> Un actor procesa un mensaje por vez. Supongamos que el actor del show tarda 1 ms en procesar cada pedido.</p>
+<p>a. ¿Cuántas compras por segundo soporta el show? ¿Alcanza para el pico de la venta?</p>
+<p>b. Proponé partir el show en un actor por sector. ¿Qué gana y qué pierde? ¿Qué pasa con una compra de un grupo que quiere butacas en dos sectores distintos?</p>
+<p><strong>6.3 📝 Cuando un actor se cae.</strong> El Emisor de entradas falla con un PDF corrupto.</p>
+<p>a. Dibujá un árbol de supervisión para Entrada Crítica. ¿Quién supervisa a quién?</p>
+<p>b. Para cada actor, indicá qué se pierde si se reinicia. ¿Qué actores no pueden perder su estado? ¿Qué harías con ellos?</p>
+<p>c. ¿Qué pasa con los mensajes que estaban en la mailbox del actor caído?</p>
+<p>d. 💬 La filosofía de Erlang es "<em>let it crash</em>": dejar que el actor falle y reiniciarlo, en lugar de intentar manejar cada error. ¿En qué casos de Entrada Crítica la aplicarías y en cuáles no?</p>
+<p><strong>6.4 📝 Backpressure.</strong> El pipeline de Entrada Crítica es <code>Ventas → [canal] → Emisión → [canal] → Mails</code>. En el pico entran 500 ventas por segundo, y el proveedor de mails solo permite enviar 100 por segundo.</p>
+<p>a. Si el canal hacia Mails no tiene buffer (es sincrónico), ¿a qué ritmo vende Entrada Crítica?</p>
+<p>b. Con un buffer de 10.000, ¿cuánto tarda en llenarse? Si el pico dura 10 minutos, ¿cuánto tarda en llegar el último mail?</p>
+<p>c. Para cada uno de estos mensajes, decidí qué hacer cuando el canal está lleno: <strong>frenar al productor</strong>, <strong>encolar sin límite</strong> o <strong>descartar</strong>.</p>
+<ul>
+<li>Mail con la entrada.</li>
+<li>Mail de "recomendaciones de otros shows".</li>
+<li>Actualización del contador de "quedan X entradas" en la página.</li>
+</ul>
+<p><strong>6.5 📝 Deadlock con canales sincrónicos.</strong> La Sesión le manda un pedido al Show y se queda esperando la respuesta. El Show, antes de responder, le manda a la Sesión una notificación de "precio actualizado". Ambos canales son sincrónicos. Mostrá que se produce un deadlock y proponé dos formas de evitarlo.</p>
+<h2 id="-actividad-el-banco-de-entrada-crítica"><a class="header" href="#-actividad-el-banco-de-entrada-crítica">🧩 Actividad: el banco de Entrada Crítica</a></h2>
+<p>Cada estudiante es un actor y tiene un sobre que funciona como mailbox. Solo se puede comunicar escribiendo mensajes en papel y dejándolos en el sobre de otro. Procesa un mensaje por vez y <strong>no puede mirar</strong> el estado de los demás.</p>
+<ul>
+<li>Implementen la venta de 10 butacas entre 6 compradores, con un actor Show.</li>
+<li>Después, el actor Show "se cae": se le retira el estado. ¿Qué información se perdió? ¿Cómo la recuperarían?</li>
+</ul>
+<h2 id="-ejercicio-de-programación-actores-a-mano"><a class="header" href="#-ejercicio-de-programación-actores-a-mano">💻 Ejercicio de programación: actores a mano</a></h2>
+<p>Reescribí la venta con actores, sin ningún lock. Cada actor es un thread que recibe mensajes por un canal y los procesa de a uno.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Implementá los actores <strong>Show</strong> (dueño de las butacas), <strong>Sesión</strong> (uno por comprador), <strong>Pasarela</strong> (simula el cobro, con demoras y fallas al azar) y <strong>Emisor</strong> (genera las entradas). Cada uno tiene su estado privado y un <code>enum</code> con los mensajes que acepta.</li>
+<li>Simulá 200 compradores pidiendo butacas al mismo tiempo, incluidas compras en grupo. Verificá al final que ninguna butaca quedó vendida dos veces.</li>
+<li>Agregá un <strong>supervisor</strong> que detecte cuando el Emisor termina con un <code>panic</code> (por ejemplo, ante un pedido corrupto) y lo vuelva a levantar.</li>
+<li>Conectá el Emisor con un Notificador de mails por un canal acotado (<code>sync_channel</code>) y mostrá qué pasa con la venta cuando el Notificador es lento.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo se ven tus actores y sus mensajes, y qué estado tiene cada uno.</li>
+<li>Si en algún lugar un actor espera bloqueado la respuesta de otro, y por qué eso no lleva a deadlock en tu diseño.</li>
+<li>Qué se pierde cuando un actor muere y qué pasa con los mensajes que le llegan.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>std::sync::mpsc::{channel, sync_channel}</code>, <code>std::thread::spawn</code> y <code>JoinHandle::join</code> para detectar el <code>panic</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="7-sockets-y-async-300000-personas-esperando"><a class="header" href="#7-sockets-y-async-300000-personas-esperando">7. Sockets y async: 300.000 personas esperando</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> hasta ahora todo pasaba dentro de un mismo proceso. Pero los compradores están en sus casas: la web y la app se conectan al servidor <strong>por la red</strong>. A las 9:30 ya hay 300.000 personas en la "sala de espera", cada una con una conexión abierta que recibe "faltan X minutos". Casi todo el tiempo esas conexiones no hacen nada: esperan.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/07-sockets-async.html">Sockets y async</a>.</strong> Separá mensajes en un flujo de bytes, compará threads con tareas y congelá un event loop con una tarea que bloquea.</p>
+<ul>
+<li><strong>7.1 b:</strong> pestaña «El flujo TCP».</li>
+<li><strong>7.3:</strong> pestaña «Threads o tareas».</li>
+<li><strong>7.5:</strong> pestaña «El event loop».</li>
+<li><strong>Extra:</strong> pestaña «Entre dos .await».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-6"><a class="header" href="#ejercicios-6">Ejercicios</a></h2>
+<p><strong>7.1 📝 El protocolo de la sala de espera.</strong> El cliente y el servidor se comunican por un socket TCP.</p>
+<p>a. Diseñá los mensajes del protocolo: entrar a la fila, informar la posición, avisar que es tu turno, pedir una compra, informar el resultado. Para cada uno indicá quién lo envía y qué datos lleva.</p>
+<p>b. TCP entrega un flujo de bytes, no mensajes. En una lectura el servidor recibe <code>COMPRAR 12\nCOMPR</code> y en la siguiente <code>AR 13\n</code>. ¿Cómo sabe dónde termina cada mensaje? Proponé dos formas de resolverlo.</p>
+<p>c. El cliente envía <code>COMPRAR 12</code> y se corta la conexión antes de recibir la respuesta. ¿Sabe si compró? ¿Qué pasa si, al reconectarse, vuelve a enviar el pedido? ¿Cómo diseñarías el mensaje para que reenviarlo no compre dos veces?</p>
+<p><strong>7.2 📝 ¿TCP o UDP?</strong> Para cada mensaje, elegí el protocolo y justificá. ¿Qué pasa si el mensaje se pierde o llega desordenado?</p>
+<ul>
+<li>"Faltan X minutos", enviado cada segundo.</li>
+<li>La posición en la fila.</li>
+<li>El pedido de compra.</li>
+<li>La confirmación de la compra.</li>
+<li>La transmisión en vivo del recital, para quienes no consiguieron entrada.</li>
+</ul>
+<p><strong>7.3 📝 Un thread por conexión.</strong> La primera versión del servidor es:</p>
+<pre><code>loop:
+    conexion = aceptar()
+    spawn_thread(atender(conexion))
+</code></pre>
+<p>Cada thread reserva unos 100 KB de stack.</p>
+<p>a. ¿Cuánta memoria hace falta para las 300.000 conexiones? ¿Qué hace cada thread la mayor parte del tiempo?</p>
+<p>b. Para limitar la memoria, se usa un pool de 1.000 threads. ¿Qué le pasa a la persona número 1.001?</p>
+<p>c. Una tarea asincrónica ocupa unos pocos KB (supongamos 2 KB). ¿Cuánta memoria hace falta con una tarea por conexión?</p>
+<p>d. ¿Qué tienen en común las cargas en las que async conviene?</p>
+<p><strong>7.4 📝 La latencia de una compra.</strong> Al confirmar una compra, Entrada Crítica hace estas operaciones, que son llamadas a otros servicios:</p>
+<div class="table-wrapper"><table><thead><tr><th>Operación</th><th>Duración</th><th>Necesita que haya terminado</th></tr></thead><tbody>
+<tr><td>validar sesión</td><td>20 ms</td><td>—</td></tr>
+<tr><td>antifraude</td><td>300 ms</td><td>validar sesión</td></tr>
+<tr><td>consultar precio</td><td>30 ms</td><td>validar sesión</td></tr>
+<tr><td>cobrar</td><td>800 ms</td><td>antifraude y consultar precio</td></tr>
+<tr><td>emitir entrada</td><td>100 ms</td><td>cobrar</td></tr>
+<tr><td>enviar mail</td><td>200 ms</td><td>emitir entrada</td></tr>
+<tr><td>notificar a la app</td><td>150 ms</td><td>emitir entrada</td></tr>
+</tbody></table>
+</div>
+<p>a. ¿Cuánto espera el cliente si todo se hace en secuencia?</p>
+<p>b. Dibujá el grafo de dependencias y la línea de tiempo de la versión concurrente. ¿Cuánto espera ahora?</p>
+<p>c. ¿Hace falta que el cliente espere el mail para ver "compra confirmada"? ¿Cuánto espera si no?</p>
+<p>d. ¿Por qué con 300.000 clientes no alcanza con mejorar la latencia de cada compra? ¿Qué otra cosa importa?</p>
+<p><strong>7.5 📝 El que congela a todos.</strong> Un desarrollador agregó la generación del PDF (50 ms de CPU, sin ningún <code>await</code>) dentro de la tarea de compra. El executor corre en un solo thread.</p>
+<p>a. Dibujá la línea de tiempo con 3 compras y 2 conexiones de la sala de espera. ¿Qué les pasa a las conexiones de la sala de espera?</p>
+<p>b. ¿Por qué esto no pasaba con un thread por conexión?</p>
+<p>c. Proponé una solución.</p>
+<p><strong>7.6 📝 Predecí el orden.</strong> Sin ejecutarlo, indicá qué imprime cada programa:</p>
+<pre><code>async fn compra(n, demora):
+    print("inicio", n)
+    sleep(demora).await
+    print("fin", n)
+
+// Programa A
+compra(1, 300).await
+compra(2, 100).await
+compra(3, 200).await
+
+// Programa B
+join(compra(1, 300), compra(2, 100), compra(3, 200)).await
+</code></pre>
+<p>¿Cuánto tarda cada uno?</p>
+<p><strong>7.7 📝 Actores livianos.</strong> En la clase 6, cada actor era un thread con un canal como mailbox. Ahora se quiere un actor por cada persona en la sala de espera.</p>
+<p>a. ¿Por qué eso no escala con un thread por actor?</p>
+<p>b. Rediseñá el actor como una tarea async. ¿Qué cambia en su loop de recepción de mensajes? ¿Qué parte del modelo de actores sigue igual?</p>
+<p>c. ¿Por qué los frameworks de actores reales suelen correr sobre un runtime async?</p>
+<p><strong>7.8 💬 El timeout.</strong> La pasarela de pago a veces tarda más de 10 segundos. Entrada Crítica decide cancelar la tarea y mostrar "intente nuevamente". ¿Qué pasa si el cobro <strong>sí</strong> se hizo, pero la respuesta llegó tarde? Guardá esta pregunta: vuelve en la clase de transacciones.</p>
+<h2 id="-actividad-los-mozos"><a class="header" href="#-actividad-los-mozos">🧩 Actividad: los mozos</a></h2>
+<p>Un restaurante tiene 12 mesas. Cada mesa es una conexión: pide, espera la comida, come, pide de nuevo.</p>
+<ul>
+<li><strong>Versión 1:</strong> un mozo por mesa. Los mozos pasan la mayor parte del tiempo parados al lado de su mesa. ¿Cuántos mozos hacen falta para 300.000 mesas?</li>
+<li><strong>Versión 2:</strong> un solo mozo atiende todas las mesas. Toma un pedido, lo deja en la cocina y pasa a la siguiente mesa mientras espera. Cada estudiante es una mesa y levanta la mano cuando necesita algo.</li>
+<li><strong>Versión 3:</strong> el mozo de la versión 2 se pone a cocinar un plato él mismo (trabajo de CPU sin <code>await</code>). ¿Qué les pasa a las demás mesas?</li>
+</ul>
+<p>💬 ¿Qué representan la cocina, el mozo y el "levantar la mano" en un runtime async?</p>
+<h2 id="-ejercicio-de-programación-la-sala-de-espera"><a class="header" href="#-ejercicio-de-programación-la-sala-de-espera">💻 Ejercicio de programación: la sala de espera</a></h2>
+<p>Construí el servidor al que se conectan los compradores, y comprobá cuántas conexiones soporta.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Diseñá un protocolo de texto sobre TCP para la sala de espera: entrar a la fila, informar la posición, avisar que es tu turno, comprar y responder el resultado. Definí cómo se delimitan los mensajes.</li>
+<li>Implementá dos versiones del servidor: una con un thread por conexión (<code>std::net</code>) y otra con <code>tokio</code>.</li>
+<li>Escribí un cliente generador de carga que abra miles de conexiones simultáneas. Medí la memoria y la cantidad de conexiones que soporta cada versión.</li>
+<li>Al comprar, el servidor consulta tres servicios externos simulados (antifraude, precio y pago) con demoras distintas. Hacé en paralelo las consultas que no dependen entre sí, y poné un timeout al pago.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo delimitás los mensajes, y qué pasa si una lectura trae un mensaje y medio.</li>
+<li>Si se corta la conexión a mitad de una compra, en qué estado quedan el servidor y el cliente, y cómo sabe el cliente si compró.</li>
+<li>Por qué la versión async soporta más conexiones, y qué pasaría si dentro de una tarea hicieras trabajo pesado de CPU o un <code>sleep</code> bloqueante.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>tokio</code> (<code>TcpListener</code>, <code>BufReader::lines</code>, <code>join!</code>, <code>time::timeout</code>).</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="8-exclusión-mutua-distribuida-una-sola-vez"><a class="header" href="#8-exclusión-mutua-distribuida-una-sola-vez">8. Exclusión mutua distribuida: una sola vez</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> para soportar la carga, Entrada Crítica ahora corre <strong>5 réplicas</strong> del servicio en distintas máquinas. Todo funciona, hasta que la banda recibe <strong>5 facturas</strong> idénticas y cada persona con una reserva vencida recibe <strong>5 mails</strong> de "tu reserva venció".</p>
+</blockquote>
+<p>Las réplicas no comparten memoria: un lock del sistema operativo ya no sirve.</p>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/08-exclusion-distribuida.html">Una sola vez</a>.</strong> Seguí los relojes de Lamport en un diagrama espacio-tiempo, compará los tres algoritmos y tirá réplicas para ver cuál se traba.</p>
+<ul>
+<li><strong>8.2 y 8.3:</strong> pestaña «Tres algoritmos».</li>
+<li><strong>8.4:</strong> pestaña «Relojes de Lamport».</li>
+<li><strong>8.5:</strong> pestaña «La factura duplicada».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-7"><a class="header" href="#ejercicios-7">Ejercicios</a></h2>
+<p><strong>8.1 📝 ¿Hace falta exclusión mutua?</strong> Para cada tarea programada, indicá qué pasa si la corren las 5 réplicas a la vez y si hace falta exclusión mutua, o si alcanza con que la operación sea <strong>idempotente</strong> (que hacerla varias veces dé el mismo resultado que hacerla una).</p>
+<p>a. Liberar las reservas vencidas (marcar las butacas como libres).</p>
+<p>b. Mandar el mail de "tu reserva venció".</p>
+<p>c. Emitir la factura a la banda.</p>
+<p>d. Recalcular el contador de entradas disponibles a partir de la base.</p>
+<p>e. ¿Cómo podrías volver idempotente el envío de mails?</p>
+<p><strong>8.2 📝 Elegí el algoritmo.</strong> Compará el algoritmo centralizado, el distribuido (Ricart-Agrawala) y el token ring.</p>
+<p>a. ¿Cuántos mensajes se envían en cada uno para entrar y salir de la sección crítica, con n procesos?</p>
+<p>b. ¿Qué pasa en cada uno si se cae un proceso? ¿Y si se cae el que tiene el permiso?</p>
+<p>c. ¿Cuál elegirías para las 5 réplicas de Entrada Crítica en un mismo datacenter?</p>
+<p>d. Entrada Crítica instala 200 kioscos de venta en estaciones de tren, con conexión intermitente, que comparten un cupo de entradas de cortesía. ¿Cuál elegirías ahí? ¿Algún algoritmo sirve?</p>
+<p><strong>8.3 📝 Simulá Ricart-Agrawala.</strong> Las réplicas R1, R2 y R3 usan relojes de Lamport. R1 y R3 piden la sección crítica casi al mismo tiempo, ambas con timestamp 4. R2 no quiere entrar.</p>
+<p>a. Dibujá el diagrama espacio-tiempo con todos los mensajes.</p>
+<p>b. ¿Quién entra primero? ¿Cómo se desempata?</p>
+<p>c. ¿Qué le pasa al sistema si R2 se cae antes de responder?</p>
+<p><strong>8.4 📝 Reconstruir qué pasó.</strong> Una clienta reclama: "me cobraron, pero la butaca figura libre". Las tres réplicas involucradas tienen relojes físicos desfasados por varios segundos, así que los logs no se pueden ordenar por hora.</p>
+<div class="table-wrapper"><table><thead><tr><th>Réplica</th><th>Evento</th></tr></thead><tbody>
+<tr><td>R1</td><td>recibe pedido de compra; envía <em>reservar</em> a R2</td></tr>
+<tr><td>R2</td><td>recibe <em>reservar</em>; marca reservada; envía <em>cobrar</em> a R3</td></tr>
+<tr><td>R3</td><td>recibe <em>liberar vencidas</em> del scheduler; envía <em>liberar</em> a R2</td></tr>
+<tr><td>R3</td><td>recibe <em>cobrar</em>; cobra; envía <em>confirmar</em> a R2</td></tr>
+<tr><td>R2</td><td>recibe <em>liberar</em>; marca libre</td></tr>
+<tr><td>R2</td><td>recibe <em>confirmar</em>; ignora porque la butaca no está reservada</td></tr>
+</tbody></table>
+</div>
+<p>a. Dibujá el diagrama espacio-tiempo y asigná timestamps de Lamport a cada evento.</p>
+<p>b. ¿Qué eventos son concurrentes entre sí?</p>
+<p>c. ¿Qué pasó? ¿Qué cambio de diseño lo habría evitado?</p>
+<p><strong>8.5 💬 El lock que se queda colgado.</strong> R2 obtiene el permiso para emitir la factura, con un vencimiento (<em>lease</em>) de 10 segundos. Justo después, el proceso queda congelado 15 segundos por el garbage collector. El lease vence, R4 obtiene el permiso y emite la factura. R2 se descongela y también la emite.</p>
+<p>a. ¿Por qué no alcanza con que R2 verifique que tiene el permiso antes de emitir?</p>
+<p>b. Proponé un mecanismo en el que el <strong>servicio de facturación</strong> rechace la operación de R2. (Pista: cada permiso otorgado lleva un número que siempre crece).</p>
+<h2 id="-actividad-el-token"><a class="header" href="#-actividad-el-token">🧩 Actividad: el token</a></h2>
+<p>Los estudiantes forman un anillo y se pasan un objeto (el token). Solo quien tiene el token puede escribir en el pizarrón.</p>
+<ul>
+<li>¿Cuánto espera quien quiere escribir si el anillo es de 30 personas?</li>
+<li>El docente le saca el token a alguien sin avisar. ¿Cómo se dan cuenta? ¿Cómo evitan que, al regenerarlo, aparezcan dos tokens?</li>
+</ul>
+<h2 id="-ejercicio-de-programación-el-cierre-de-caja-distribuido"><a class="header" href="#-ejercicio-de-programación-el-cierre-de-caja-distribuido">💻 Ejercicio de programación: el cierre de caja distribuido</a></h2>
+<p>Varias réplicas de Entrada Crítica, cada una en su propio proceso, comparten una tarea que solo una puede ejecutar a la vez: el cierre de caja.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Levantá entre 3 y 5 procesos réplica que se comuniquen por TCP. Cada uno quiere ejecutar el cierre de caja cada cierto tiempo.</li>
+<li>Implementá la exclusión mutua con <strong>uno</strong> de los tres algoritmos vistos: centralizado, distribuido (Ricart-Agrawala) o token ring.</li>
+<li>Usá relojes de Lamport en los mensajes y registrá cada evento con su timestamp, para poder reconstruir el orden después.</li>
+<li>El cierre de caja envía un resumen a un proceso <strong>Facturación</strong>. Agregá un <em>fencing token</em> para que Facturación rechace los envíos de una réplica que perdió el permiso.</li>
+<li>Matá una réplica en distintos momentos y documentá qué pasa.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Por qué elegiste ese algoritmo y cuántos mensajes usa por entrada a la sección crítica.</li>
+<li>Cómo detectás que otra réplica se cayó, qué timeout usaste y qué pasa si es demasiado corto o demasiado largo.</li>
+<li>Si en tu implementación pueden quedar dos réplicas en la sección crítica al mismo tiempo, con un escenario o un argumento.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>std::net</code> o <code>tokio</code>, <code>serde</code> para serializar los mensajes.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="9-elección-de-líder-un-solo-escritor"><a class="header" href="#9-elección-de-líder-un-solo-escritor">9. Elección de líder: un solo escritor</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> la base de datos de butacas se replica en varias máquinas para que, si una se cae, la venta siga. Pero si todas las réplicas aceptan ventas, dos de ellas pueden vender la misma butaca. La solución: <strong>una sola réplica, el líder, acepta escrituras</strong>; las demás copian sus cambios y atienden lecturas. Si el líder se cae, las demás eligen uno nuevo.</p>
+</blockquote>
+<p>Esta es una forma de <strong>resiliencia</strong>: el sistema sigue funcionando aunque se caiga una máquina.</p>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/09-lider.html">Un solo escritor</a>.</strong> Elegí líderes con Bully y anillo, partí la red para provocar un split-brain y resolvelo exigiendo mayoría.</p>
+<ul>
+<li><strong>9.2:</strong> pestaña «¿Quién manda ahora?».</li>
+<li><strong>9.3 a y b:</strong> pestaña «Partí la red».</li>
+<li><strong>9.3 c y d:</strong> pestaña «¿Cuántas réplicas?».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-8"><a class="header" href="#ejercicios-8">Ejercicios</a></h2>
+<p><strong>9.1 📝 ¿Por qué un solo escritor?</strong></p>
+<p>a. Mostrá con un ejemplo qué pasa si dos réplicas aceptan escrituras y venden la misma butaca a la vez.</p>
+<p>b. Las réplicas seguidoras pueden estar unos segundos atrasadas respecto del líder. Para cada lectura, decidí si se puede leer de cualquier réplica o si debe leerse del líder:</p>
+<ul>
+<li>El mapa de la sala con las butacas libres.</li>
+<li>La pantalla "tu compra fue confirmada".</li>
+<li>Verificar si una persona ya compró 4 entradas.</li>
+<li>El listado histórico de shows.</li>
+</ul>
+<p><strong>9.2 📝 Simulá Bully.</strong> Hay 5 nodos con IDs 1 a 5. El líder es el 5.</p>
+<p>a. El 5 se cae y el 2 lo detecta. Escribí todos los mensajes que se envían hasta que hay nuevo líder. ¿Quién gana?</p>
+<p>b. ¿Cuántos mensajes se enviaron? ¿Cuál es el peor caso, y quién tiene que detectar la caída para que ocurra?</p>
+<p>c. El 5 vuelve a levantarse. ¿Qué pasa?</p>
+<p>d. Repetí (a) con el algoritmo de anillo y compará la cantidad de mensajes.</p>
+<p><strong>9.3 📝 Split-brain.</strong> Hay 5 réplicas y el líder es la 2. Un corte de red las separa en dos grupos: {1, 2} y {3, 4, 5}. Ambos grupos siguen recibiendo compras.</p>
+<p>a. Con Bully, ¿qué hace cada grupo? ¿Cuántos líderes hay? ¿Qué pasa con las butacas cuando vuelve la red?</p>
+<p>b. Ahora, para ser líder hay que tener los votos de la <strong>mayoría</strong> (3 de 5). ¿Qué hace cada grupo? ¿Qué pierde Entrada Crítica con esta regla y qué gana?</p>
+<p>c. Completá la tabla:</p>
+<div class="table-wrapper"><table><thead><tr><th>Réplicas</th><th>Votos necesarios</th><th>Caídas que tolera</th></tr></thead><tbody>
+<tr><td>3</td><td></td><td></td></tr>
+<tr><td>4</td><td></td><td></td></tr>
+<tr><td>5</td><td></td><td></td></tr>
+<tr><td>7</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<p>d. ¿Por qué casi nunca se usan 4 réplicas?</p>
+<p><strong>9.4 📝 ¿Cuándo declarar muerto al líder?</strong> El líder envía un <em>heartbeat</em> cada segundo. Las seguidoras inician una elección si no reciben un heartbeat durante un tiempo T. Cada tanto, el líder se congela 3 segundos por el garbage collector. Durante el pico, cada segundo sin líder son 500 ventas que no se pueden hacer.</p>
+<p>a. ¿Qué pasa con T = 2 s? ¿Y con T = 30 s?</p>
+<p>b. ¿Qué valor elegirías para Entrada Crítica durante la venta del recital? ¿Y para un sistema que vende 10 entradas por día?</p>
+<p><strong>9.5 📝 La venta que desapareció.</strong> El líder confirma la venta al cliente y <strong>después</strong> la copia a las réplicas. Justo entre ambos pasos, se cae.</p>
+<p>a. ¿Qué pasa con esa venta cuando se elige un nuevo líder? ¿Y con el cobro?</p>
+<p>b. Si el líder espera a que la mayoría tenga la copia antes de confirmar, ¿qué se gana y qué se pierde?</p>
+<h2 id="-puzzle-quién-gana"><a class="header" href="#-puzzle-quién-gana">🧩 Puzzle: ¿quién gana?</a></h2>
+<p>Se muestra un guión de caídas, recuperaciones y cortes de red, paso a paso. Antes de cada paso, los estudiantes escriben quién creen que es el líder y si el sistema puede aceptar ventas. Gana quien acierta más.</p>
+<h2 id="-ejercicio-de-programación-un-solo-escritor"><a class="header" href="#-ejercicio-de-programación-un-solo-escritor">💻 Ejercicio de programación: un solo escritor</a></h2>
+<p>La base de butacas se replica en varios procesos. Solo el líder acepta ventas; las demás réplicas copian sus cambios.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Levantá 5 procesos réplica que se comuniquen por la red. El líder envía un <em>heartbeat</em> periódico a las demás.</li>
+<li>Implementá la elección de líder con <strong>Bully</strong> o con <strong>anillo</strong>. Cuando una réplica deja de recibir el heartbeat, inicia una elección.</li>
+<li>Las réplicas que no son líder rechazan las ventas e indican quién es el líder. Un cliente de prueba envía compras y sigue esas redirecciones.</li>
+<li>Matá al líder en plena venta y medí cuánto tiempo el sistema no pudo aceptar ventas.</li>
+<li><strong>Opcional:</strong> exigí la mayoría de las réplicas para ser líder, y probá qué pasa al aislar dos réplicas del resto.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo detecta tu implementación que el líder se cayó, y cómo elegiste el timeout.</li>
+<li>Si puede haber dos líderes al mismo tiempo, con el escenario o un argumento de por qué no.</li>
+<li>Qué pasa con una venta que el líder confirmó justo antes de caerse.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>std::net::UdpSocket</code> o <code>tokio</code>, <code>serde</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="10-transacciones-todo-o-nada"><a class="header" href="#10-transacciones-todo-o-nada">10. Transacciones: todo o nada</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> comprar una entrada ya no es una sola operación. Hay que <strong>reservar la butaca</strong> (servicio Sala), <strong>cobrar</strong> (servicio Pagos, externo), <strong>emitir la entrada</strong> (servicio Emisión) y <strong>sumar puntos</strong> (servicio Fidelidad). Si algo falla a mitad de camino, el cliente puede quedar cobrado y sin entrada. La transacción da <strong>seguridad</strong>: o se hace todo, o no se hace nada.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/10-transacciones.html">Todo o nada</a>.</strong> Hacé fallar a cualquiera en un two-phase commit, armá schedules y mirá su grafo de precedencia, y compensá una saga.</p>
+<ul>
+<li><strong>10.2:</strong> pestaña «Two-phase commit».</li>
+<li><strong>10.3:</strong> pestaña «Saga».</li>
+<li><strong>10.4:</strong> pestaña «¿Es serializable?».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-9"><a class="header" href="#ejercicios-9">Ejercicios</a></h2>
+<p><strong>10.1 📝 ¿Qué propiedad se rompió?</strong> Para cada incidente, indicá qué propiedad ACID (atomicidad, consistencia, aislamiento, durabilidad) se violó.</p>
+<p>a. Se cobró, pero la entrada no se emitió.</p>
+<p>b. Una persona compró una butaca a precio viejo, porque el precio cambió a mitad de su compra.</p>
+<p>c. Una persona terminó con 5 entradas, cuando el límite es 4.</p>
+<p>d. Se cortó la luz y una venta que ya se había confirmado desapareció.</p>
+<p>e. El reporte de recaudación mostró una butaca como vendida sin el cobro correspondiente.</p>
+<p><strong>10.2 📝 Two-phase commit.</strong> El servicio Compras coordina a Sala, Pagos y Fidelidad con 2PC. Completá qué pasa con la compra y con la butaca en cada caso:</p>
+<div class="table-wrapper"><table><thead><tr><th>Falla</th><th>¿Qué decide cada participante?</th><th>¿Qué pasa con la butaca?</th></tr></thead><tbody>
+<tr><td>Pagos vota NO (tarjeta rechazada)</td><td></td><td></td></tr>
+<tr><td>Sala se cae antes de votar</td><td></td><td></td></tr>
+<tr><td>Todos votan SÍ y el coordinador se cae antes de enviar la decisión</td><td></td><td></td></tr>
+<tr><td>El coordinador envía COMMIT, Fidelidad se cae antes de recibirlo</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<p>a. En el tercer caso, la butaca queda bloqueada hasta que vuelva el coordinador. Si tarda 20 minutos durante el pico, ¿cuánto le cuesta a Entrada Crítica?</p>
+<p>b. ¿Por qué un participante que votó SÍ no puede decidir por su cuenta?</p>
+<p><strong>10.3 📝 Sagas: deshacer en lugar de bloquear.</strong> En lugar de 2PC, Entrada Crítica hace los pasos en orden y, si uno falla, ejecuta <strong>compensaciones</strong> de los anteriores.</p>
+<p>a. Para cada paso (reservar, cobrar, emitir, sumar puntos, mandar mail), escribí su compensación.</p>
+<p>b. ¿Qué pasos no se pueden compensar? ¿En qué orden conviene hacer los pasos?</p>
+<p>c. Volvé al ejercicio 7.8 (el timeout de la pasarela). ¿Cómo lo resolverías ahora?</p>
+<p>d. ¿Qué ve un cliente que mira el mapa de la sala mientras se compensa una compra? ¿Qué propiedad ACID se resigna con las sagas?</p>
+<p><strong>10.4 📝 ¿Es serializable?</strong> Hay dos transacciones:</p>
+<ul>
+<li>T1 (compra): lee el estado de la butaca 10, la escribe como vendida, lee <code>vendidas</code>, escribe <code>vendidas + 1</code>.</li>
+<li>T2 (reporte): lee <code>vendidas</code>, lee el estado de la butaca 10.</li>
+</ul>
+<p>Para cada orden de ejecución, construí el grafo de precedencia y decidí si es serializable. Si no lo es, describí qué inconsistencia ve el reporte.</p>
+<p>a. <code>T1: r(b10) w(b10) | T2: r(vendidas) r(b10) | T1: r(vendidas) w(vendidas)</code></p>
+<p>b. <code>T2: r(vendidas) | T1: r(b10) w(b10) r(vendidas) w(vendidas) | T2: r(b10)</code></p>
+<p><strong>10.5 📝 ¿Quién espera y quién muere?</strong> Ana (timestamp 5) y Beto (timestamp 8) hacen compras en grupo cruzadas: Ana tiene la butaca 10 y quiere la 11; Beto tiene la 11 y quiere la 10. Resolvé el conflicto con <em>wait-die</em> y con <em>wound-wait</em>. ¿Qué compra se aborta en cada caso? ¿Puede alguien quedar abortado para siempre?</p>
+<p><strong>10.6 📝 Deadlock distribuido.</strong> El Campo y la Platea están en servidores distintos. La compra T1 tiene una butaca del Campo y espera una de Platea. La compra T2 tiene una de Platea y espera una del Campo.</p>
+<p>a. Dibujá el grafo <em>wait-for</em> de cada servidor. ¿Alguno ve un ciclo?</p>
+<p>b. Uní los dos grafos. ¿Qué aparece?</p>
+<p>c. ¿Por qué un servidor coordinador que junta los grafos podría detectar un deadlock que no existe?</p>
+<h2 id="-ejercicio-de-programación-todo-o-nada"><a class="header" href="#-ejercicio-de-programación-todo-o-nada">💻 Ejercicio de programación: todo o nada</a></h2>
+<p>Una compra involucra tres servicios independientes, y tiene que completarse en todos o en ninguno.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Levantá cuatro procesos: <strong>Compras</strong> (coordinador), <strong>Sala</strong> (reserva la butaca), <strong>Pagos</strong> (cobra) y <strong>Fidelidad</strong> (suma puntos). Cada participante puede aceptar o rechazar su parte.</li>
+<li>Implementá <em>two-phase commit</em> entre ellos. Cada proceso guarda en un archivo de log lo necesario para recuperarse después de una caída.</li>
+<li>Agregá opciones para hacer caer a cada proceso en distintos momentos del protocolo. Comprobá que, al volver, todos llegan a la misma decisión.</li>
+<li>Implementá la misma compra como una <strong>saga</strong>, con compensaciones, y compará qué ve otro usuario mientras la operación está en curso.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>En qué estado quedan los participantes si el coordinador se cae entre la votación y la decisión, y cómo se recupera tu sistema cuando vuelve.</li>
+<li>Qué información guarda cada log y en qué momento.</li>
+<li>Qué operación de tu sistema no se puede deshacer, y dónde la ubicaste en el protocolo para que eso no sea un problema.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="11-ambientes-distribuidos-avisar-a-todo-el-país"><a class="header" href="#11-ambientes-distribuidos-avisar-a-todo-el-país">11. Ambientes distribuidos: avisar a todo el país</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> para que el mapa de la sala cargue rápido en todo el país, Entrada Crítica tiene <strong>200 nodos de borde</strong> en distintas ciudades, conectados entre sí por unos <strong>600 enlaces</strong>. Cuando un sector se agota, hay que avisarles a todos para que dejen de mostrarlo como disponible. Cada nodo solo conoce a sus vecinos.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="practica/../interactivos/11-ambientes.html">Avisar a todos</a>.</strong> Propagá un aviso a todo el país con flooding, árbol o gossip, contá mensajes y rondas, y tirá nodos.</p>
+<ul>
+<li><strong>11.1:</strong> modos «Flooding» y «Árbol generador».</li>
+<li><strong>11.3:</strong> modo «Gossip».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios-10"><a class="header" href="#ejercicios-10">Ejercicios</a></h2>
+<p><strong>11.1 📝 Flooding contra árbol.</strong></p>
+<p>a. Con <em>flooding</em>, el nodo que se entera reenvía el aviso a todos sus vecinos, salvo a quien se lo mandó, y los demás hacen lo mismo la primera vez que lo reciben. ¿Cuántos mensajes se envían en total con 200 nodos y 600 enlaces? Deducí una fórmula general en función de la cantidad de nodos y de enlaces.</p>
+<p>b. Si ya existe un árbol generador, ¿cuántos mensajes hacen falta?</p>
+<p>c. Un nodo intermedio del árbol se cae. ¿Qué pasa con cada estrategia? ¿Qué se paga a cambio de la robustez?</p>
+<p><strong>11.2 📝 Las reglas de cada nodo.</strong> Cada nodo tiene un estado (<code>INICIADOR</code>, <code>OCIOSO</code>, <code>HECHO</code>) y reacciona a eventos (recibir un mensaje, o el impulso espontáneo del iniciador).</p>
+<p>a. Escribí las reglas de <em>flooding</em> con el formato <code>estado × evento → acción, nuevo estado</code>.</p>
+<p>b. Dibujá un grafo de 8 nodos y ejecutá las reglas a mano, paso a paso. Contá mensajes y unidades de tiempo.</p>
+<p>c. Modificá las reglas para que, además de avisar, cada nodo recuerde a quién le llegó primero el aviso. ¿Qué estructura queda armada al final? ¿Para qué le serviría a Entrada Crítica en el próximo aviso?</p>
+<p><strong>11.3 📝 Gossip.</strong> Otra estrategia: en cada ronda, cada nodo que ya sabe la noticia se la cuenta a <strong>un</strong> nodo elegido al azar.</p>
+<p>a. Simulalo con un dado y 12 nodos. ¿Cuántas rondas hicieron falta?</p>
+<p>b. ¿Cómo crece la cantidad de nodos informados en las primeras rondas? Estimá cuántas rondas harían falta para 200 nodos.</p>
+<p>c. ¿Por qué esta estrategia es popular en sistemas grandes, aunque no garantice que la noticia llegue a todos?</p>
+<p><strong>11.4 💬 ¿Qué tan grave es que un nodo se entere tarde?</strong> Para cada aviso, decidí qué estrategia usarías y qué tan rápido tiene que llegar:</p>
+<ul>
+<li>"El Campo está agotado."</li>
+<li>"Se suspendió el show."</li>
+<li>"Se cambió el logo de la banda."</li>
+</ul>
+<h2 id="-puzzle-avisar-con-pocos-mensajes"><a class="header" href="#-puzzle-avisar-con-pocos-mensajes">🧩 Puzzle: avisar con pocos mensajes</a></h2>
+<p>Se da un grafo con un nodo iniciador. El objetivo es diseñar las reglas para que el aviso llegue a todos los nodos con la menor cantidad de mensajes. Se compara el resultado de cada grupo y se discute qué información extra tendría que tener cada nodo para hacerlo mejor.</p>
+<h2 id="-ejercicio-de-programación-avisar-a-todos"><a class="header" href="#-ejercicio-de-programación-avisar-a-todos">💻 Ejercicio de programación: avisar a todos</a></h2>
+<p>Este ejercicio es opcional.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Simulá una red de nodos de borde: cada nodo es un thread (o una tarea) que solo puede enviar mensajes a sus vecinos por canales.</li>
+<li>Implementá las reglas de cada nodo para <em>flooding</em>, para construir un árbol generador y para <em>gossip</em>.</li>
+<li>Medí mensajes y rondas en grafos de distintos tamaños, y repetí las mediciones tirando nodos al azar.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo sabe cada nodo que ya terminó, si solo conoce a sus vecinos.</li>
+<li>Por qué los números que mediste coinciden, o no, con las fórmulas que dedujiste en papel.</li>
+</ul>
+<hr />
+<h2 id="cierre-integrador-la-arquitectura-de-entrada-crítica"><a class="header" href="#cierre-integrador-la-arquitectura-de-entrada-crítica">Cierre integrador: la arquitectura de Entrada Crítica</a></h2>
+<p>📝 Dibujá la arquitectura final de Entrada Crítica con todos los componentes que aparecieron en la práctica. Para cada uno, indicá:</p>
+<ul>
+<li>qué problema resuelve,</li>
+<li>qué modelo o algoritmo de la materia usa,</li>
+<li>qué pasaría si se lo saca.</li>
+</ul>
+<p>💬 Si Entrada Crítica vendiera entradas para un teatro de 200 butacas con 50 personas interesadas, ¿cuánto de todo esto haría falta? ¿Qué decisiones dependen del tamaño del problema?</p>
 
                     </main>
 

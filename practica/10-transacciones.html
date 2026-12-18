@@ -1,0 +1,269 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>10. Transacciones - Concurrentes - FIUBA</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/ocultar-practica.css">
+
+
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Concurrentes - FIUBA</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="10-transacciones-todo-o-nada"><a class="header" href="#10-transacciones-todo-o-nada">10. Transacciones: todo o nada</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> comprar una entrada ya no es una sola operación. Hay que <strong>reservar la butaca</strong> (servicio Sala), <strong>cobrar</strong> (servicio Pagos, externo), <strong>emitir la entrada</strong> (servicio Emisión) y <strong>sumar puntos</strong> (servicio Fidelidad). Si algo falla a mitad de camino, el cliente puede quedar cobrado y sin entrada. La transacción da <strong>seguridad</strong>: o se hace todo, o no se hace nada.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="../interactivos/10-transacciones.html">Todo o nada</a>.</strong> Hacé fallar a cualquiera en un two-phase commit, armá schedules y mirá su grafo de precedencia, y compensá una saga.</p>
+<ul>
+<li><strong>10.2:</strong> pestaña «Two-phase commit».</li>
+<li><strong>10.3:</strong> pestaña «Saga».</li>
+<li><strong>10.4:</strong> pestaña «¿Es serializable?».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios"><a class="header" href="#ejercicios">Ejercicios</a></h2>
+<p><strong>10.1 📝 ¿Qué propiedad se rompió?</strong> Para cada incidente, indicá qué propiedad ACID (atomicidad, consistencia, aislamiento, durabilidad) se violó.</p>
+<p>a. Se cobró, pero la entrada no se emitió.</p>
+<p>b. Una persona compró una butaca a precio viejo, porque el precio cambió a mitad de su compra.</p>
+<p>c. Una persona terminó con 5 entradas, cuando el límite es 4.</p>
+<p>d. Se cortó la luz y una venta que ya se había confirmado desapareció.</p>
+<p>e. El reporte de recaudación mostró una butaca como vendida sin el cobro correspondiente.</p>
+<p><strong>10.2 📝 Two-phase commit.</strong> El servicio Compras coordina a Sala, Pagos y Fidelidad con 2PC. Completá qué pasa con la compra y con la butaca en cada caso:</p>
+<div class="table-wrapper"><table><thead><tr><th>Falla</th><th>¿Qué decide cada participante?</th><th>¿Qué pasa con la butaca?</th></tr></thead><tbody>
+<tr><td>Pagos vota NO (tarjeta rechazada)</td><td></td><td></td></tr>
+<tr><td>Sala se cae antes de votar</td><td></td><td></td></tr>
+<tr><td>Todos votan SÍ y el coordinador se cae antes de enviar la decisión</td><td></td><td></td></tr>
+<tr><td>El coordinador envía COMMIT, Fidelidad se cae antes de recibirlo</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<p>a. En el tercer caso, la butaca queda bloqueada hasta que vuelva el coordinador. Si tarda 20 minutos durante el pico, ¿cuánto le cuesta a Entrada Crítica?</p>
+<p>b. ¿Por qué un participante que votó SÍ no puede decidir por su cuenta?</p>
+<p><strong>10.3 📝 Sagas: deshacer en lugar de bloquear.</strong> En lugar de 2PC, Entrada Crítica hace los pasos en orden y, si uno falla, ejecuta <strong>compensaciones</strong> de los anteriores.</p>
+<p>a. Para cada paso (reservar, cobrar, emitir, sumar puntos, mandar mail), escribí su compensación.</p>
+<p>b. ¿Qué pasos no se pueden compensar? ¿En qué orden conviene hacer los pasos?</p>
+<p>c. Volvé al ejercicio 7.8 (el timeout de la pasarela). ¿Cómo lo resolverías ahora?</p>
+<p>d. ¿Qué ve un cliente que mira el mapa de la sala mientras se compensa una compra? ¿Qué propiedad ACID se resigna con las sagas?</p>
+<p><strong>10.4 📝 ¿Es serializable?</strong> Hay dos transacciones:</p>
+<ul>
+<li>T1 (compra): lee el estado de la butaca 10, la escribe como vendida, lee <code>vendidas</code>, escribe <code>vendidas + 1</code>.</li>
+<li>T2 (reporte): lee <code>vendidas</code>, lee el estado de la butaca 10.</li>
+</ul>
+<p>Para cada orden de ejecución, construí el grafo de precedencia y decidí si es serializable. Si no lo es, describí qué inconsistencia ve el reporte.</p>
+<p>a. <code>T1: r(b10) w(b10) | T2: r(vendidas) r(b10) | T1: r(vendidas) w(vendidas)</code></p>
+<p>b. <code>T2: r(vendidas) | T1: r(b10) w(b10) r(vendidas) w(vendidas) | T2: r(b10)</code></p>
+<p><strong>10.5 📝 ¿Quién espera y quién muere?</strong> Ana (timestamp 5) y Beto (timestamp 8) hacen compras en grupo cruzadas: Ana tiene la butaca 10 y quiere la 11; Beto tiene la 11 y quiere la 10. Resolvé el conflicto con <em>wait-die</em> y con <em>wound-wait</em>. ¿Qué compra se aborta en cada caso? ¿Puede alguien quedar abortado para siempre?</p>
+<p><strong>10.6 📝 Deadlock distribuido.</strong> El Campo y la Platea están en servidores distintos. La compra T1 tiene una butaca del Campo y espera una de Platea. La compra T2 tiene una de Platea y espera una del Campo.</p>
+<p>a. Dibujá el grafo <em>wait-for</em> de cada servidor. ¿Alguno ve un ciclo?</p>
+<p>b. Uní los dos grafos. ¿Qué aparece?</p>
+<p>c. ¿Por qué un servidor coordinador que junta los grafos podría detectar un deadlock que no existe?</p>
+<h2 id="-ejercicio-de-programación-todo-o-nada"><a class="header" href="#-ejercicio-de-programación-todo-o-nada">💻 Ejercicio de programación: todo o nada</a></h2>
+<p>Una compra involucra tres servicios independientes, y tiene que completarse en todos o en ninguno.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Levantá cuatro procesos: <strong>Compras</strong> (coordinador), <strong>Sala</strong> (reserva la butaca), <strong>Pagos</strong> (cobra) y <strong>Fidelidad</strong> (suma puntos). Cada participante puede aceptar o rechazar su parte.</li>
+<li>Implementá <em>two-phase commit</em> entre ellos. Cada proceso guarda en un archivo de log lo necesario para recuperarse después de una caída.</li>
+<li>Agregá opciones para hacer caer a cada proceso en distintos momentos del protocolo. Comprobá que, al volver, todos llegan a la misma decisión.</li>
+<li>Implementá la misma compra como una <strong>saga</strong>, con compensaciones, y compará qué ve otro usuario mientras la operación está en curso.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>En qué estado quedan los participantes si el coordinador se cae entre la votación y la decisión, y cómo se recupera tu sistema cuando vuelve.</li>
+<li>Qué información guarda cada log y en qué momento.</li>
+<li>Qué operación de tu sistema no se puede deshacer, y dónde la ubicaste en el protocolo para que eso no sea un problema.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../practica/09-lider.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../practica/11-ambientes.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../practica/09-lider.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../practica/11-ambientes.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

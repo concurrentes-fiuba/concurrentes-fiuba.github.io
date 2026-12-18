@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repartí el estadio</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --c: #7a55d6; --d: #23897f;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --c: #a98af0; --d: #4fc2b6;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --c: #a98af0; --d: #4fc2b6;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; display: none; }
+.result.ok { display: block; background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { display: block; background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.info { display: block; background: var(--code); border-left: 4px solid var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+input[type=range] { width: 220px; max-width: 100%; }
+.big { font-size: 1.6rem; font-weight: 700; }
+.hidden { display: none; }
+label { display: inline-flex; gap: 8px; align-items: center; }
+
+/* Gantt */
+.pool { display: flex; flex-wrap: wrap; gap: 6px; min-height: 38px; padding: 8px; border: 1px dashed var(--border); border-radius: 8px; }
+.task { color: #fff; border: 2px solid transparent; font-size: .8rem; padding: 4px 8px; border-radius: 6px; }
+.task.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--hl); }
+.lane { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+.lane-name { font-size: .85rem; color: var(--muted); }
+.track { position: relative; height: 36px; background: var(--code); border-radius: 6px; cursor: pointer; display: flex; overflow: hidden; }
+.track.target { outline: 2px dashed var(--hl); }
+.seg { height: 100%; color: #fff; font-size: .72rem; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--panel); overflow: hidden; white-space: nowrap; animation: grow .35s ease; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.axis { display: grid; grid-template-columns: 90px 1fr; gap: 8px; font-size: .72rem; color: var(--muted); }
+.axis div:last-child { display: flex; justify-content: space-between; }
+.idealline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ok); opacity: .8; }
+
+/* Work stealing */
+.ws { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .ws { grid-template-columns: 1fr; } }
+.worker { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+.deque { display: flex; gap: 3px; min-height: 26px; align-items: center; flex-wrap: wrap; }
+.blk { height: 22px; border-radius: 4px; background: var(--a); }
+.blk.cur { background: var(--b); outline: 2px solid var(--hl); }
+.blk.stolen { animation: stolen .8s ease; }
+@keyframes stolen { from { background: var(--hl); transform: translateY(-8px); } to { transform: none; } }
+.idle { font-size: .75rem; color: var(--muted); }
+.clock { font-family: ui-monospace, Menlo, monospace; font-size: 1.1rem; }
+.log { font-size: .8rem; color: var(--muted); min-height: 1.4em; }
+
+svg text { fill: var(--muted); font-size: 11px; font-family: system-ui, sans-serif; }
+.chart { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/02-fork-join.html" style="color:var(--muted)">← Volver a la guía de la clase 2</a></p>
+  <h1>Repartí el estadio</h1>
+  <p class="sub">Práctica · Clase 2 · Entrada Crítica. Terminó la venta y hay que generar 40.000 entradas en PDF. Cada entrada lleva 1 ms de CPU, así que hay 40 segundos de trabajo. ¿Cómo lo repartimos entre los núcleos?</p>
+
+  <div class="tabs" id="modeTabs">
+    <button data-mode="gantt" class="sel">1 · Asignar sectores a núcleos</button>
+    <button data-mode="gran">2 · ¿Qué tan chico partir?</button>
+    <button data-mode="steal">3 · Work stealing</button>
+    <button data-mode="amdahl">4 · Amdahl</button>
+  </div>
+
+  <!-- 1. Gantt -->
+  <section id="mode-gantt">
+    <div class="panel">
+      <div class="goal" id="ganttGoal">Objetivo: generar todas las entradas lo antes posible con 4 núcleos. Tocá una tarea y después el núcleo donde querés ejecutarla.</div>
+      <div class="row" style="margin-top:12px">
+        <label><input type="checkbox" id="split"> Partir los sectores en bloques de 2.000 entradas</label>
+        <button id="auto">Repartir automáticamente</button>
+        <button id="clearG">Vaciar</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Tareas sin asignar</h2>
+      <div class="pool" id="pool"></div>
+      <h2 style="margin-top:16px">Núcleos</h2>
+      <div id="lanes"></div>
+      <div class="axis"><div></div><div id="axis"></div></div>
+      <p class="small" style="margin-top:6px">La línea verde marca el tiempo ideal: el trabajo total dividido entre los núcleos.</p>
+      <div class="result" id="ganttResult"></div>
+    </div>
+  </section>
+
+  <!-- 2. Granularidad -->
+  <section id="mode-gran" class="hidden">
+    <div class="panel">
+      <p>Partimos las 40.000 entradas en <em>n</em> bloques iguales. Cada bloque es una tarea, y crear cada tarea (el <em>fork</em>) tiene un costo fijo. Movés los sliders y mirás cuánto tarda.</p>
+      <div class="row"><label>Bloques: <strong id="nval"></strong></label><input type="range" id="n" min="0" max="100" value="30"></div>
+      <div class="row"><label>Núcleos: <strong id="pval"></strong></label><input type="range" id="pc" min="1" max="16" value="8"></div>
+      <div class="row"><label>Costo de cada fork: <strong id="cval"></strong></label><input type="range" id="c" min="0" max="50" value="5"></div>
+      <div class="row" style="margin-top:12px"><span class="big" id="tval"></span><span id="tdesc"></span></div>
+      <svg class="chart" id="granChart" viewBox="0 0 640 260" role="img" aria-label="Tiempo total según la cantidad de bloques"></svg>
+      <div class="result info" id="granMsg"></div>
+    </div>
+  </section>
+
+  <!-- 3. Work stealing -->
+  <section id="mode-steal" class="hidden">
+    <div class="panel">
+      <p>Al principio cada núcleo recibe las tareas de un sector. El Campo tiene muchas más entradas, así que el núcleo 1 queda con mucho más trabajo. Compará qué pasa si cada núcleo solo hace lo suyo, y si los que terminan pueden <strong>robarle la mitad de las tareas pendientes</strong> al que tiene más.</p>
+      <div class="row">
+        <button id="wsPlay">▶ Reproducir</button>
+        <button id="wsStep">Paso a paso</button>
+        <button id="wsReset">Reiniciar</button>
+        <span class="clock" id="wsClock">t = 0</span>
+      </div>
+    </div>
+    <div class="ws">
+      <div class="panel" style="margin:0"><h2>Reparto fijo</h2><div id="wsA"></div><div class="log" id="wsAlog"></div></div>
+      <div class="panel" style="margin:0"><h2>Con robo de tareas</h2><div id="wsB"></div><div class="log" id="wsBlog"></div></div>
+    </div>
+    <div class="result" id="wsResult"></div>
+  </section>
+
+  <!-- 4. Amdahl -->
+  <section id="mode-amdahl" class="hidden">
+    <div class="panel">
+      <p>Casi ningún proceso es 100% paralelizable. Si una fracción <em>s</em> del trabajo es secuencial, agregar núcleos solo acelera el resto.</p>
+      <div class="row"><label>Parte secuencial: <strong id="sval"></strong></label><input type="range" id="s" min="0" max="500" value="111"></div>
+      <div class="row"><label>Núcleos: <strong id="apval"></strong></label><input type="range" id="ap" min="1" max="64" value="8"></div>
+      <div class="row"><button id="preset">Caso de la práctica: 20 s + 400 s paralelizables + 30 s</button></div>
+      <div class="row" style="margin-top:12px"><span class="big" id="speed"></span><span id="speeddesc"></span></div>
+      <svg class="chart" id="amdahlChart" viewBox="0 0 640 260" role="img" aria-label="Speedup según la cantidad de núcleos"></svg>
+      <div class="result info" id="amdahlMsg"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <h2>Para pensar</h2>
+    <ul>
+      <li>¿Por qué ninguna asignación de los sectores enteros baja de 20 segundos, aunque el trabajo total sea 40 y haya 4 núcleos?</li>
+      <li>Partir más fino ayuda a balancear, pero cada tarea cuesta. ¿De qué depende el punto óptimo?</li>
+      <li>Ninguna de estas tareas comparte datos con las otras. ¿Por qué eso hace que fork-join no tenga el problema de la butaca vendida dos veces?</li>
+      <li>Con 64 núcleos y 10% secuencial, ¿cuánto se gana? ¿Conviene comprar la máquina o mejorar la parte secuencial?</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+// @logic-start
+const SECTORES = [
+  { nombre: 'Campo', miles: 20, color: 'var(--a)' },
+  { nombre: 'Platea A', miles: 8, color: 'var(--b)' },
+  { nombre: 'Platea B', miles: 8, color: 'var(--c)' },
+  { nombre: 'Palco', miles: 4, color: 'var(--d)' },
+];
+
+function crearTareas(partir) {
+  const out = [];
+  for (const s of SECTORES) {
+    if (!partir) { out.push({ id: s.nombre, label: `${s.nombre} (${s.miles} s)`, dur: s.miles, color: s.color }); continue; }
+    for (let k = 0; k < s.miles / 2; k++) out.push({ id: `${s.nombre}-${k + 1}`, label: `${s.nombre} ${k + 1}`, dur: 2, color: s.color });
+  }
+  return out;
+}
+
+// Longest processing time first: la tarea más larga va al núcleo menos cargado
+function lpt(tareas, P) {
+  const carga = Array(P).fill(0), asign = {};
+  [...tareas].sort((x, y) => y.dur - x.dur).forEach(t => {
+    const k = carga.indexOf(Math.min(...carga));
+    asign[t.id] = k; carga[k] += t.dur;
+  });
+  return asign;
+}
+
+// Los bloques no tardan todos lo mismo (algunas entradas llevan más trabajo):
+// cada bloque varía entre 0,5 y 1,5 veces el promedio, de forma pseudoaleatoria pero fija.
+function duracionesBloques(W, n) {
+  const f = [];
+  for (let i = 0; i < n; i++) { const r = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; f.push(0.5 + (r - Math.floor(r))); }
+  const s = f.reduce((a, b) => a + b, 0);
+  return f.map(x => x / s * W);
+}
+
+// Cada núcleo que se libera toma el próximo bloque (como un pool de fork-join).
+function tiempoGranularidad(W, n, P, c) {
+  const carga = Array(P).fill(0);
+  for (const d of duracionesBloques(W, n)) {
+    let k = 0;
+    for (let j = 1; j < P; j++) if (carga[j] < carga[k]) k = j;
+    carga[k] += d + c;
+  }
+  return Math.max(...carga);
+}
+
+function mejorN(W, P, c, candidatos) {
+  let best = 1, bt = Infinity;
+  for (const n of candidatos) { const t = tiempoGranularidad(W, n, P, c); if (t < bt - 1e-12) { bt = t; best = n; } }
+  return { n: best, t: bt };
+}
+
+function simularRobo(inicial, robar) {
+  const ws = inicial.map(d => ({ deque: [...d], cur: null }));
+  const frames = [];
+  const snap = (t, ev) => frames.push({ t, ev, ws: ws.map(w => ({ deque: [...w.deque], cur: w.cur ? { ...w.cur } : null })) });
+  let t = 0;
+  snap(0, []);
+  while (ws.some(w => w.cur || w.deque.length)) {
+    const ev = [];
+    ws.forEach((w, i) => {
+      if (!w.cur && w.deque.length) w.cur = { dur: w.deque[0], left: w.deque.shift(), stolen: false };
+      if (!w.cur && robar) {
+        let v = -1, max = 0;
+        ws.forEach((o, j) => { const s = o.deque.reduce((a, b) => a + b, 0); if (j !== i && o.deque.length >= 1 && s > max) { max = s; v = j; } });
+        if (v >= 0) {
+          const k = Math.ceil(ws[v].deque.length / 2);
+          const botin = ws[v].deque.splice(ws[v].deque.length - k, k);
+          w.deque.push(...botin);
+          w.stolenNow = botin.length;
+          ev.push(`Núcleo ${i + 1} le robó ${botin.length} tarea${botin.length > 1 ? 's' : ''} al núcleo ${v + 1}`);
+        }
+      }
+    });
+    ws.forEach(w => {
+      if (w.cur) { w.cur.left--; if (w.cur.left <= 0) w.cur = null; }
+    });
+    t++;
+    snap(t, ev);
+    if (t > 500) break;
+  }
+  return { frames, total: t };
+}
+
+function amdahl(s, P) { return 1 / (s + (1 - s) / P); }
+// @logic-end
+
+const $ = id => document.getElementById(id);
+const P = 4;
+let tareas, asign = {}, orden = [], sel = null;
+
+/* ---------- 1. Gantt ---------- */
+function initGantt() {
+  tareas = crearTareas($('split').checked);
+  asign = {}; orden = []; sel = null;
+  renderGantt();
+}
+
+function renderGantt() {
+  const libres = tareas.filter(t => asign[t.id] === undefined);
+  $('pool').innerHTML = libres.length
+    ? libres.map(t => `<button class="task ${sel === t.id ? 'selected' : ''}" style="background:${t.color}" data-task="${t.id}">${t.label}</button>`).join('')
+    : '<span class="small">Todas las tareas están asignadas.</span>';
+  const escala = 40;
+  const total = tareas.reduce((a, t) => a + t.dur, 0);
+  const ideal = total / P;
+  let html = '';
+  const cargas = [];
+  for (let k = 0; k < P; k++) {
+    const mis = orden.filter(id => asign[id] === k).map(id => tareas.find(t => t.id === id));
+    const carga = mis.reduce((a, t) => a + t.dur, 0);
+    cargas.push(carga);
+    html += `<div class="lane"><div class="lane-name">Núcleo ${k + 1}<br><span class="small">${carga} s</span></div>
+      <div class="track ${sel ? 'target' : ''}" data-lane="${k}">
+        ${mis.map(t => `<div class="seg" style="width:${t.dur / escala * 100}%;background:${t.color}" data-seg="${t.id}" title="Tocá para sacarla">${t.dur >= 4 ? t.label : ''}</div>`).join('')}
+        <div class="idealline" style="left:${ideal / escala * 100}%"></div>
+      </div></div>`;
+  }
+  $('lanes').innerHTML = html;
+  $('axis').innerHTML = [0, 10, 20, 30, 40].map(v => `<span>${v} s</span>`).join('');
+  const res = $('ganttResult');
+  if (libres.length) { res.className = 'result'; return; }
+  const mk = Math.max(...cargas), ocioso = P * mk - total;
+  const mejor = Math.max(ideal, Math.max(...tareas.map(t => t.dur)));
+  let txt = `Tiempo total: <strong>${mk} s</strong>. Ideal: ${ideal} s. Tiempo ocioso sumando los núcleos: <strong>${ocioso} s</strong> (${Math.round(ocioso / (P * mk) * 100)}% de la capacidad desperdiciada).`;
+  if (!$('split').checked) {
+    txt += mk === 20
+      ? '<p style="margin:8px 0 0">Es lo mejor que se puede con sectores enteros: <strong>el Campo solo ya tarda 20 s</strong>, y ninguna asignación lo puede partir. La tarea más grande pone el piso. Probá partir los sectores en bloques.</p>'
+      : `<p style="margin:8px 0 0">Se puede mejorar: el mejor reparto posible con sectores enteros tarda ${mejor} s.</p>`;
+  } else {
+    txt += mk === ideal
+      ? '<p style="margin:8px 0 0"><strong>¡Balance perfecto!</strong> Con tareas chicas, todas del mismo tamaño, cada núcleo hace exactamente su parte. Cuanto más fino se parte, más fácil es balancear… hasta que el costo de crear tareas empieza a pesar (modo 2).</p>'
+      : `<p style="margin:8px 0 0">Con bloques chicos se puede llegar a ${ideal} s. ¿Qué núcleo está sobrecargado?</p>`;
+  }
+  res.className = 'result ' + (mk <= mejor ? 'ok' : 'bad');
+  res.innerHTML = txt;
+}
+
+$('pool').addEventListener('click', e => {
+  const id = e.target.dataset.task; if (!id) return;
+  sel = sel === id ? null : id; renderGantt();
+});
+$('lanes').addEventListener('click', e => {
+  const seg = e.target.closest('[data-seg]');
+  if (seg) { delete asign[seg.dataset.seg]; orden = orden.filter(x => x !== seg.dataset.seg); renderGantt(); return; }
+  const tr = e.target.closest('[data-lane]');
+  if (tr && sel) { asign[sel] = +tr.dataset.lane; orden.push(sel); sel = null; renderGantt(); }
+});
+$('split').onchange = initGantt;
+$('clearG').onclick = initGantt;
+$('auto').onclick = () => {
+  asign = lpt(tareas, P); orden = [...tareas].sort((x, y) => y.dur - x.dur).map(t => t.id); sel = null; renderGantt();
+};
+
+/* ---------- 2. Granularidad ---------- */
+const nFromSlider = v => Math.max(1, Math.round(Math.pow(10, v / 100 * Math.log10(20000))));
+const fmtS = t => t < 1 ? `${Math.round(t * 1000)} ms` : `${t.toLocaleString('es-AR', { maximumFractionDigits: 2 })} s`;
+
+function svgChart(svg, { series, xLog, xMax, yMax, xLabel, yLabel, marker, hlines = [] }) {
+  const W = 640, H = 260, L = 50, R = 16, T = 12, B = 36;
+  const x = v => L + (xLog ? Math.log10(v) / Math.log10(xMax) : (v - 1) / (xMax - 1)) * (W - L - R);
+  const y = v => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+  let g = `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--border)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="var(--border)"/>`;
+  const xt = xLog ? [1, 10, 100, 1000, 10000].filter(v => v <= xMax) : [1, 8, 16, 32, 48, 64].filter(v => v <= xMax);
+  xt.forEach(v => g += `<text x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v.toLocaleString('es-AR')}</text>`);
+  [0, .25, .5, .75, 1].forEach(f => g += `<text x="${L - 6}" y="${y(f * yMax) + 4}" text-anchor="end">${+(f * yMax).toFixed(1)}</text><line x1="${L}" y1="${y(f * yMax)}" x2="${W - R}" y2="${y(f * yMax)}" stroke="var(--border)" stroke-dasharray="2 4"/>`);
+  g += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${xLabel}</text><text x="${L + 8}" y="${T + 12}">${yLabel}</text>`;
+  hlines.forEach(h => { if (h.v <= yMax) g += `<line x1="${L}" y1="${y(h.v)}" x2="${W - R}" y2="${y(h.v)}" stroke="${h.color}" stroke-dasharray="6 4"/><text x="${W - R}" y="${y(h.v) - 4}" text-anchor="end">${h.label}</text>`; });
+  series.forEach(s => g += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" points="${s.pts.map(([a, b]) => `${x(a).toFixed(1)},${y(b).toFixed(1)}`).join(' ')}"/>`);
+  if (marker) g += `<circle cx="${x(marker[0])}" cy="${y(marker[1])}" r="6" fill="var(--b)" stroke="var(--panel)" stroke-width="2"/>`;
+  svg.innerHTML = g;
+}
+
+function renderGran() {
+  const n = nFromSlider(+$('n').value), Pn = +$('pc').value, c = +$('c').value / 1000, W = 40;
+  $('nval').textContent = n.toLocaleString('es-AR');
+  $('pval').textContent = Pn; $('cval').textContent = `${$('c').value} ms`;
+  const t = tiempoGranularidad(W, n, Pn, c);
+  $('tval').textContent = fmtS(t);
+  $('tdesc').textContent = `con ${n.toLocaleString('es-AR')} bloques de ${fmtS(W / n)} en promedio (ideal sin costo de fork: ${fmtS(W / Pn)}).`;
+  const pts = [], cands = [];
+  for (let v = 0; v <= 100; v += .5) { const nn = nFromSlider(v); if (cands.includes(nn)) continue; cands.push(nn); pts.push([nn, tiempoGranularidad(W, nn, Pn, c)]); }
+  const best = mejorN(W, Pn, c, cands);
+  svgChart($('granChart'), { series: [{ pts, color: 'var(--a)' }], xLog: true, xMax: 20000, yMax: Math.min(45, Math.max(W / Pn * 3, 10)), xLabel: 'bloques (escala logarítmica)', yLabel: 'tiempo total (s)', marker: [n, t], hlines: [{ v: W / Pn, color: 'var(--ok)', label: 'ideal' }] });
+  let msg;
+  if (n < Pn) msg = `Con ${n} bloque${n > 1 ? 's' : ''} y ${Pn} núcleos, hay núcleos que no tienen nada que hacer. Hacen falta al menos tantos bloques como núcleos.`;
+  else if (n < best.n / 4) msg = `Pocos bloques grandes: como no todos tardan lo mismo, al final algunos núcleos terminan y esperan al que agarró el bloque más pesado (desbalance). Partir más fino reparte mejor. El mejor punto está cerca de ${best.n.toLocaleString('es-AR')} bloques (${fmtS(best.t)}).`;
+  else if (n > best.n * 4 && c > 0) msg = `Partiste demasiado fino: ${n.toLocaleString('es-AR')} forks × ${$('c').value} ms ya pesan ${fmtS(n * c / Pn)} por núcleo. El mejor punto está cerca de ${best.n.toLocaleString('es-AR')} bloques (${fmtS(best.t)}).`;
+  else msg = `Buen rango. El óptimo para estos valores está cerca de ${best.n.toLocaleString('es-AR')} bloques (${fmtS(best.t)}). Probá subir el costo del fork: ¿hacia dónde se mueve?`;
+  $('granMsg').innerHTML = msg;
+}
+['n', 'pc', 'c'].forEach(id => $(id).oninput = renderGran);
+
+/* ---------- 3. Work stealing ---------- */
+const INICIAL = [[6, 5, 6, 4, 5, 6], [3, 2], [2, 3, 1], [2]];
+let wsA, wsB, wsI = 0, wsTimer = null;
+
+function initWS() {
+  clearInterval(wsTimer); wsTimer = null; $('wsPlay').textContent = '▶ Reproducir';
+  wsA = simularRobo(INICIAL, false); wsB = simularRobo(INICIAL, true); wsI = 0; renderWS();
+}
+
+function renderFrame(sim, el, logEl, i) {
+  const f = sim.frames[Math.min(i, sim.frames.length - 1)];
+  el.innerHTML = f.ws.map((w, k) => {
+    const blocks = (w.cur ? [`<div class="blk cur" style="width:${w.cur.left * 12}px" title="ejecutando"></div>`] : [])
+      .concat(w.deque.map(d => `<div class="blk" style="width:${d * 12}px"></div>`));
+    return `<div class="worker"><span class="small">Núcleo ${k + 1}</span><div class="deque">${blocks.join('') || '<span class="idle">ocioso</span>'}</div></div>`;
+  }).join('');
+  logEl.textContent = f.ev.join(' · ');
+  return i >= sim.frames.length - 1;
+}
+
+function renderWS() {
+  const finA = renderFrame(wsA, $('wsA'), $('wsAlog'), wsI);
+  const finB = renderFrame(wsB, $('wsB'), $('wsBlog'), wsI);
+  $('wsClock').textContent = `t = ${Math.min(wsI, Math.max(wsA.total, wsB.total))}`;
+  if (finB && !$('wsBlog').textContent) $('wsBlog').textContent = `Terminó en t = ${wsB.total}`;
+  if (finA) $('wsAlog').textContent = `Terminó en t = ${wsA.total}`;
+  const res = $('wsResult');
+  if (finA && finB) {
+    clearInterval(wsTimer); wsTimer = null; $('wsPlay').textContent = '▶ Reproducir';
+    const total = INICIAL.flat().reduce((a, b) => a + b, 0);
+    res.className = 'result ok';
+    res.innerHTML = `Reparto fijo: <strong>${wsA.total}</strong>. Con robo: <strong>${wsB.total}</strong>. Ideal: ${(total / 4).toLocaleString('es-AR')}. Con el reparto fijo, tres núcleos terminan enseguida y se quedan mirando. Con robo, el trabajo se balancea solo, <em>sin saber de antemano</em> cuánto tarda cada tarea. Así funcionan los pools de fork-join reales (como el de <code>rayon</code>).`;
+  } else res.className = 'result';
+}
+
+$('wsStep').onclick = () => { wsI++; renderWS(); };
+$('wsReset').onclick = initWS;
+$('wsPlay').onclick = () => {
+  if (wsTimer) { clearInterval(wsTimer); wsTimer = null; $('wsPlay').textContent = '▶ Reproducir'; return; }
+  if (wsI >= Math.max(wsA.total, wsB.total)) wsI = 0;
+  $('wsPlay').textContent = '⏸ Pausa';
+  wsTimer = setInterval(() => { wsI++; renderWS(); }, 450);
+};
+
+/* ---------- 4. Amdahl ---------- */
+function renderAmdahl() {
+  const s = +$('s').value / 1000, Pn = +$('ap').value;
+  $('sval').textContent = `${(s * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
+  $('apval').textContent = Pn;
+  const sp = amdahl(s, Pn);
+  $('speed').textContent = `${sp.toLocaleString('es-AR', { maximumFractionDigits: 2 })}×`;
+  $('speeddesc').textContent = `más rápido que con 1 núcleo. Eficiencia: ${Math.round(sp / Pn * 100)}% de lo que pagaste.`;
+  const pts = [], ideal = [];
+  for (let k = 1; k <= 64; k++) { pts.push([k, amdahl(s, k)]); ideal.push([k, k]); }
+  const lim = s > 0 ? 1 / s : Infinity;
+  svgChart($('amdahlChart'), { series: [{ pts: ideal, color: 'var(--border)' }, { pts, color: 'var(--a)' }], xLog: false, xMax: 64, yMax: Math.min(64, Math.max(10, Math.ceil(Math.min(lim, 64) * 1.15))), xLabel: 'núcleos', yLabel: 'speedup', marker: [Pn, sp], hlines: s > 0 ? [{ v: lim, color: 'var(--bad)', label: `techo: ${lim.toLocaleString('es-AR', { maximumFractionDigits: 1 })}×` }] : [] });
+  const sp2 = amdahl(s, Pn * 2);
+  $('amdahlMsg').innerHTML = s === 0
+    ? 'Con 0% secuencial el speedup crece sin límite. En la vida real eso casi no existe: siempre hay algo que leer, repartir o juntar.'
+    : `Duplicar los núcleos (de ${Pn} a ${Pn * 2}) pasa el speedup de ${sp.toLocaleString('es-AR', { maximumFractionDigits: 2 })}× a ${sp2.toLocaleString('es-AR', { maximumFractionDigits: 2 })}× (+${Math.round((sp2 / sp - 1) * 100)}%). Por más núcleos que agregues, nunca vas a superar <strong>${lim.toLocaleString('es-AR', { maximumFractionDigits: 1 })}×</strong>: la parte secuencial pone el techo.`;
+}
+['s', 'ap'].forEach(id => $(id).oninput = renderAmdahl);
+$('preset').onclick = () => { $('s').value = Math.round(50 / 450 * 1000); $('ap').value = 8; renderAmdahl(); };
+
+/* ---------- Modos ---------- */
+$('modeTabs').addEventListener('click', e => {
+  const m = e.target.dataset.mode; if (!m) return;
+  document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+  ['gantt', 'gran', 'steal', 'amdahl'].forEach(x => $('mode-' + x).classList.toggle('hidden', x !== m));
+});
+
+initGantt(); renderGran(); initWS(); renderAmdahl();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+/*
+ * La práctica "Entrada Crítica" está en revisión interna: se genera y se puede
+ * abrir con el link directo (/practica/00-intro.html), pero no se muestra en
+ * el menú lateral ni en las flechas de navegación.
+ * Para publicarla: borrar este archivo y su línea en book.toml.
+ */
+.sidebar li.chapter-item:has(> a[href*="practica/"]),
+.sidebar li:has(> ol.section a[href*="practica/"]),
+.sidebar a[href*="practica/"],
+a.nav-chapters[href*="practica/"],
+a.mobile-nav-chapters[href*="practica/"] {
+  display: none !important;
+}

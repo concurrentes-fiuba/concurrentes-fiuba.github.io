@@ -1,0 +1,243 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Práctica: Entrada Crítica - Concurrentes - FIUBA</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/ocultar-practica.css">
+
+
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Concurrentes - FIUBA</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="práctica-entrada-crítica"><a class="header" href="#práctica-entrada-crítica">Práctica: Entrada Crítica</a></h1>
+<p>Esta guía reúne toda la práctica de la materia. La mayoría de los ejercicios no requieren programar: se resuelven en papel, con diagramas, con pequeñas actividades tipo juego en clase, o con experiencias interactivas en el navegador. Cada clase cierra con un <strong>ejercicio de programación</strong> en Rust sobre el mismo caso. El objetivo es afianzar <strong>las ideas</strong> detrás de cada modelo de concurrencia y, sobre todo, entender <strong>para qué se usan</strong>: qué problema real resuelven y qué pasa si no se usan.</p>
+<h2 id="el-caso"><a class="header" href="#el-caso">El caso</a></h2>
+<p><strong>Entrada Crítica</strong> es una ticketera ficticia. Le acaban de encargar la venta del recital de <strong>Los Concurrentes</strong> en un estadio de <strong>40.000 butacas</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Sector</th><th>Butacas</th></tr></thead><tbody>
+<tr><td>Campo</td><td>20.000</td></tr>
+<tr><td>Platea A</td><td>8.000</td></tr>
+<tr><td>Platea B</td><td>8.000</td></tr>
+<tr><td>Palco</td><td>4.000</td></tr>
+</tbody></table>
+</div>
+<p>La venta abre a las <strong>10:00</strong> y se estima que habrá <strong>300.000 personas</strong> intentando comprar. Cada persona puede comprar hasta <strong>4 entradas</strong>.</p>
+<p>La primera versión de Entrada Crítica es un único servidor con una base de datos. Clase a clase, el sistema va a ir creciendo y apareciendo problemas nuevos. Cada concepto de la materia aparece como <strong>la respuesta a un problema que Entrada Crítica tiene enfrente</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Clase</th><th>Qué le pasa a Entrada Crítica</th><th>Experiencia interactiva</th></tr></thead><tbody>
+<tr><td><a href="./01-introduccion.html">1. Introducción</a></td><td>Se vende la misma butaca dos veces</td><td><a href="../interactivos/01-scheduler.html">El scheduler malicioso</a></td></tr>
+<tr><td><a href="./02-fork-join.html">2. Fork-Join</a></td><td>Hay que generar 40.000 entradas y los reportes de venta</td><td><a href="../interactivos/02-fork-join.html">Repartí el estadio</a></td></tr>
+<tr><td><a href="./03-locks.html">3. Corrección y locks</a></td><td>Arreglar la sobreventa sin que el sistema se vuelva lentísimo</td><td><a href="../interactivos/03-locks.html">Rompé el algoritmo</a></td></tr>
+<tr><td><a href="./04-sincronizacion.html">4. Sincronización</a></td><td>Cola virtual, límites de la pasarela de pago, emisión de entradas</td><td><a href="../interactivos/04-sincronizacion.html">Coordinar sin trabarse</a></td></tr>
+<tr><td><a href="./05-petri.html">5. Redes de Petri</a></td><td>Verificar el flujo de compra antes de construirlo</td><td><a href="../interactivos/05-petri.html">Redes de Petri</a></td></tr>
+<tr><td><a href="./06-mensajes-actores.html">6. Pasaje de mensajes y actores</a></td><td>Rediseño: cada show es un actor dueño de sus butacas</td><td><a href="../interactivos/06-mensajes-actores.html">Mailboxes y actores</a></td></tr>
+<tr><td><a href="./07-sockets-async.html">7. Sockets y async</a></td><td>300.000 personas conectadas por la red esperando que abra la venta</td><td><a href="../interactivos/07-sockets-async.html">Sockets y async</a></td></tr>
+<tr><td><a href="./08-exclusion-distribuida.html">8. Exclusión mutua distribuida</a></td><td>Varias réplicas y tareas que deben correr una sola vez</td><td><a href="../interactivos/08-exclusion-distribuida.html">Una sola vez</a></td></tr>
+<tr><td><a href="./09-lider.html">9. Elección de líder</a></td><td>Réplicas de la base: un solo escritor, resiliencia ante caídas</td><td><a href="../interactivos/09-lider.html">Un solo escritor</a></td></tr>
+<tr><td><a href="./10-transacciones.html">10. Transacciones</a></td><td>Butaca + pago + entrada: todo o nada</td><td><a href="../interactivos/10-transacciones.html">Todo o nada</a></td></tr>
+<tr><td><a href="./11-ambientes.html">11. Ambientes distribuidos</a></td><td>Avisar a 200 nodos del país que un sector se agotó</td><td><a href="../interactivos/11-ambientes.html">Avisar a todos</a></td></tr>
+</tbody></table>
+</div>
+<h2 id="cómo-leer-los-ejercicios"><a class="header" href="#cómo-leer-los-ejercicios">Cómo leer los ejercicios</a></h2>
+<ul>
+<li>📝 <strong>Papel</strong>: se resuelve escribiendo, dibujando un diagrama o completando una tabla.</li>
+<li>🧩 <strong>Actividad / puzzle</strong>: se juega en clase (con fichas, tarjetas o roles) o con una pequeña herramienta visual.</li>
+<li>🖱️ <strong>Experiencia interactiva</strong>: cada clase tiene una página para explorar los conceptos con clics y animaciones. Al principio de cada clase se indica qué parte de la experiencia acompaña a cada ejercicio. Conviene intentar el ejercicio primero y usar la experiencia para comprobar o profundizar.</li>
+<li>💻 <strong>Programación</strong>: el ejercicio de código de la clase. Además de lo que hay que construir, indica <strong>qué tenés que poder explicar</strong> sobre tu solución: los quizzes incluyen preguntas sobre tu propio código, y se apoyan en esos puntos.</li>
+<li>💬 <strong>Para discutir</strong>: preguntas abiertas, sin una única respuesta correcta. Lo importante es justificar la decisión.</li>
+</ul>
+<p>Muchos ejercicios proponen que <strong>vos seas el scheduler</strong>: elegís qué proceso avanza en cada paso y tu objetivo es romper el sistema. Si encontrás aunque sea un intercalado que lo rompe, el sistema es incorrecto. Las experiencias interactivas te dejan hacer exactamente eso.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../bibliografia.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../practica/01-introduccion.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../bibliografia.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../practica/01-introduccion.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

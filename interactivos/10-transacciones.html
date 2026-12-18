@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo o nada</title>
+<style>
+:root {
+  --bg: #f7f6f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a65; --border: #dddbd3;
+  --a: #2f6fdf; --a-soft: #e3ecfc; --b: #d9622b; --b-soft: #fbe7dc;
+  --ok: #2f8a4c; --ok-soft: #e2f3e7; --bad: #c43a3a; --bad-soft: #f9e1e1;
+  --hl: #fff3c4; --code: #f1efe8; --warn: #b7791f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+    --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+    --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+    --hl: #4a4220; --code: #2a2a30; --warn: #e0b04a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --panel: #212126; --text: #ecebe6; --muted: #9d9b94; --border: #35353c;
+  --a: #6e9bf0; --a-soft: #22304d; --b: #ee8a5a; --b-soft: #46291d;
+  --ok: #5cc07c; --ok-soft: #1d3626; --bad: #ec6b6b; --bad-soft: #432020;
+  --hl: #4a4220; --code: #2a2a30; --warn: #e0b04a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.pa { background: var(--a); color: #fff; border-color: var(--a); }
+button.pb { background: var(--b); color: #fff; border-color: var(--b); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button.danger.on { background: var(--bad); color: #fff; }
+.goal { background: var(--hl); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.small { font-size: .85rem; color: var(--muted); }
+.hidden { display: none; }
+.grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.chip { font-size: .75rem; padding: 3px 7px; border-radius: 6px; color: #fff; font-family: ui-monospace, Menlo, monospace; display: inline-block; }
+.chip.a { background: var(--a); } .chip.b { background: var(--b); } .chip.x { background: var(--muted); }
+.timeline { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
+.result { border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+.result.ok { background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.result.bad { background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.result.warn { background: var(--hl); border-left: 4px solid var(--warn); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+pre.code { margin: 0; background: var(--code); border-radius: 8px; padding: 8px 10px; font-size: .85rem; overflow-x: auto; }
+
+/* 2PC */
+svg { width: 100%; height: auto; display: block; }
+.edge { stroke: var(--border); stroke-width: 2; }
+.node rect { fill: var(--code); stroke: var(--border); stroke-width: 2; }
+.node.caido rect { stroke: var(--bad); stroke-dasharray: 6 4; opacity: .5; }
+.node text { fill: var(--text); font: 600 14px system-ui, sans-serif; }
+.node .st { font: 12px ui-monospace, Menlo, monospace; fill: var(--muted); }
+.msg circle { fill: var(--a); }
+.msg.r circle { fill: var(--b); }
+.msg text { fill: var(--text); font: 600 11px ui-monospace, Menlo, monospace; }
+.msg.lost circle { fill: var(--bad); }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 760px) { .cards { grid-template-columns: 1fr 1fr; } }
+.card { background: var(--code); border-radius: 10px; padding: 10px; font-size: .9rem; }
+.card.down { outline: 2px dashed var(--bad); }
+.badge { display: inline-block; font: 600 .75rem ui-monospace, Menlo, monospace; padding: 2px 6px; border-radius: 6px; margin: 4px 0; }
+.b-INICIAL, .b-INICIO { background: var(--border); }
+.b-PREPARADO, .b-VOTACION { background: var(--hl); }
+.b-COMMIT, .b-FIN { background: var(--ok); color: #fff; }
+.b-ABORT { background: var(--bad); color: #fff; }
+.b-DECIDIDO { background: var(--a); color: #fff; }
+.b-bloq { background: var(--bad-soft); color: var(--bad); }
+.logbox { font: .8rem ui-monospace, Menlo, monospace; background: var(--bg); border-radius: 6px; padding: 6px; min-height: 40px; margin-top: 6px; }
+.card label { font-size: .85rem; display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.narr { font-size: .9rem; max-height: 220px; overflow-y: auto; }
+.narr div { padding: 3px 0; border-bottom: 1px dashed var(--border); }
+.logros div { padding: 4px 0; }
+.logros .done { color: var(--ok); font-weight: 600; }
+.butaca { font-size: 1.05rem; padding: 8px 12px; border-radius: 8px; background: var(--code); }
+
+/* Saga */
+.steps { display: flex; flex-direction: column; gap: 8px; }
+.step { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: var(--code); border-radius: 10px; padding: 8px 10px; border: 2px solid transparent; transition: border-color .3s, background .3s; }
+.step.run { border-color: var(--a); }
+.step.done { border-color: var(--ok); }
+.step.fail { border-color: var(--bad); background: var(--bad-soft); }
+.step.comp { border-color: var(--warn); }
+.step.noncomp { border-color: var(--bad); }
+.step .ctl { display: flex; gap: 4px; }
+.step .ctl button { padding: 2px 8px; }
+.step .nm { font-weight: 600; }
+.step .cp { font-size: .8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 12px"><a href="../practica/10-transacciones.html" style="color:var(--muted)">← Volver a la guía de la clase 10</a></p>
+  <h1>Todo o nada</h1>
+  <p class="sub">Práctica · Clase 10 · Entrada Crítica. Una compra toca varios servicios. Si algo falla a mitad de camino, ¿cómo evitamos que el cliente quede cobrado y sin entrada?</p>
+
+  <div class="tabs" id="modeTabs">
+    <button data-mode="tpc" class="sel">1 · Two-phase commit</button>
+    <button data-mode="sched">2 · ¿Es serializable?</button>
+    <button data-mode="saga">3 · Saga</button>
+  </div>
+
+  <!-- ===================== 2PC ===================== -->
+  <section id="mode-tpc">
+    <div class="panel">
+      <p><strong>Compras</strong> coordina a <strong>Sala</strong> (reserva la butaca), <strong>Pagos</strong> (cobra) y <strong>Fidelidad</strong> (suma puntos). Avanzá paso a paso, hacé caer a cualquiera en cualquier momento o hacé que alguien vote NO.</p>
+      <div class="row">
+        <button class="pa" id="tStep">Siguiente paso</button>
+        <button id="tPlay">Reproducir</button>
+        <button id="tReset">Reiniciar</button>
+        <span class="small" id="tTick"></span>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="margin:0">
+        <svg id="tSvg" viewBox="0 0 600 320" aria-label="Mensajes de two-phase commit"></svg>
+        <div class="row" style="margin-top:8px"><span class="small">Los mensajes en camino esperan cerca de quien los envió y se entregan en el siguiente paso.</span></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>La butaca</h3>
+        <div class="butaca" id="tButaca"></div>
+        <h3 style="margin-top:14px">Desafíos</h3>
+        <div class="logros" id="tLogros"></div>
+      </div>
+    </div>
+    <div class="cards" id="tCards" style="margin-top:16px"></div>
+    <div class="panel" style="margin-top:16px">
+      <h3>Qué pasó</h3>
+      <div class="narr" id="tNarr"></div>
+    </div>
+  </section>
+
+  <!-- ===================== Schedules ===================== -->
+  <section id="mode-sched" class="hidden">
+    <div class="panel">
+      <p>Ana ya tiene <strong>3 entradas</strong> y el límite es <strong>4</strong>. Hace dos compras al mismo tiempo desde dos dispositivos. Cada compra lee cuántas entradas tiene, verifica que sean menos de 4, actualiza el contador y se queda con una butaca. Vos elegís el orden de las operaciones.</p>
+      <div class="goal">Objetivo: encontrá un orden en el que Ana termine con 5 entradas. Después, mirá el grafo de precedencia.</div>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="margin:0">
+        <div class="row" style="align-items:flex-start">
+          <div style="flex:1;min-width:200px">
+            <h3 style="color:var(--a)">T1 · butaca 7</h3>
+            <div id="sT1"></div>
+          </div>
+          <div style="flex:1;min-width:200px">
+            <h3 style="color:var(--b)">T2 · butaca 8</h3>
+            <div id="sT2"></div>
+          </div>
+        </div>
+        <h3 style="margin-top:14px">Schedule</h3>
+        <div class="timeline" id="sSeq"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="sUndo">Deshacer</button>
+          <button id="sReset">Reiniciar</button>
+          <button id="sAll">Explorar todos los órdenes</button>
+        </div>
+        <div id="sState" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Grafo de precedencia</h3>
+        <svg id="sGraph" viewBox="0 0 300 200" aria-label="Grafo de precedencia"></svg>
+        <div id="sVerdict"></div>
+      </div>
+    </div>
+    <div class="panel hidden" id="sAllOut" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ===================== Saga ===================== -->
+  <section id="mode-saga" class="hidden">
+    <div class="panel">
+      <p>En vez de bloquear con 2PC, Entrada Crítica hace los pasos de a uno y, si alguno falla, <strong>compensa</strong> los anteriores en orden inverso. Marcá qué paso falla, cambiá el orden con las flechas y ejecutá.</p>
+      <div class="goal">Objetivo: encontrá un orden en el que <em>ninguna</em> falla deje algo que no se pueda deshacer.</div>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="margin:0">
+        <div class="steps" id="gSteps"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="pa" id="gRun">Ejecutar la saga</button>
+          <button id="gAll">Probar todas las fallas</button>
+          <button id="gReset">Orden inicial</button>
+        </div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h3>Lo que ve otro usuario</h3>
+        <div class="butaca" id="gOtro">Butaca 12: libre</div>
+        <p class="small" style="margin-top:8px">Mientras la saga corre, los demás ven los estados intermedios.</p>
+        <h3 style="margin-top:12px">Registro</h3>
+        <div class="narr" id="gLog"></div>
+      </div>
+    </div>
+    <div id="gOut"></div>
+  </section>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Para pensar</h2>
+    <div id="think"></div>
+  </div>
+</main>
+
+<script id="logica">
+/* ---------- 2PC ---------- */
+const NOMBRES = { C: 'Compras', S: 'Sala', P: 'Pagos', F: 'Fidelidad' };
+const PARTES = ['S', 'P', 'F'];
+
+function tpcInit() {
+  const parte = () => ({ caido: false, estado: 'INICIAL', votaNo: false, log: [], desde: 0, ultimaConsulta: 0 });
+  return {
+    tick: 0,
+    C: { caido: false, fase: 'INICIO', votos: {}, acks: {}, decision: null, log: [], hasta: 0, ultimoEnvio: 0 },
+    S: parte(), P: parte(), F: parte(),
+    vuelo: [], bloqueo: 0, vistos: {},
+  };
+}
+
+function enviar(s, de, a, tipo, valor) { s.vuelo.push({ de, a, tipo, valor }); }
+
+function decidir(s, d, ev, razon) {
+  const C = s.C;
+  C.decision = d; C.fase = 'DECIDIDO'; C.acks = {}; C.ultimoEnvio = s.tick;
+  C.log.push('DECISIÓN ' + d + (razon ? ' (' + razon + ')' : ''));
+  ev.push('Compras decide ' + d + (razon ? ': ' + razon : '') + ' y lo escribe en su log antes de avisar.');
+  PARTES.forEach(p => enviar(s, 'C', p, 'DECISION', d));
+}
+
+function recibir(s, m, ev) {
+  if (m.a === 'C') {
+    const C = s.C;
+    if (m.tipo === 'VOTO') {
+      if (C.decision) { enviar(s, 'C', m.de, 'DECISION', C.decision); return; }
+      if (C.fase !== 'VOTACION') return;
+      C.votos[m.de] = m.valor;
+      ev.push('Compras recibe el voto ' + m.valor + ' de ' + NOMBRES[m.de] + '.');
+      if (m.valor === 'NO') decidir(s, 'ABORT', ev, NOMBRES[m.de] + ' votó NO');
+      else if (PARTES.every(p => C.votos[p] === 'SÍ')) decidir(s, 'COMMIT', ev, 'todos votaron SÍ');
+    } else if (m.tipo === 'ACK') {
+      C.acks[m.de] = true;
+      if (C.fase === 'DECIDIDO' && PARTES.every(p => C.acks[p])) {
+        C.fase = 'FIN'; C.log.push('FIN');
+        ev.push('Compras recibió todos los ACK: la transacción terminó.');
+      }
+    } else if (m.tipo === 'CONSULTA') {
+      if (C.decision) { ev.push(NOMBRES[m.de] + ' pregunta qué se decidió; Compras le reenvía ' + C.decision + '.'); enviar(s, 'C', m.de, 'DECISION', C.decision); }
+      else ev.push(NOMBRES[m.de] + ' pregunta qué se decidió, pero Compras todavía no decidió.');
+    }
+    return;
+  }
+  const X = s[m.a], n = NOMBRES[m.a];
+  if (m.tipo === 'PREPARE') {
+    if (X.estado === 'INICIAL') {
+      if (X.votaNo) { X.estado = 'ABORT'; X.log.push('voto NO → abort local'); ev.push(n + ' no puede hacer su parte: vota NO y aborta.'); enviar(s, m.a, 'C', 'VOTO', 'NO'); }
+      else { X.estado = 'PREPARADO'; X.desde = s.tick; X.log.push('PREPARADO (voto SÍ)'); ev.push(n + ' deja todo listo, lo escribe en su log y vota SÍ. Desde ahora no puede decidir por su cuenta.'); enviar(s, m.a, 'C', 'VOTO', 'SÍ'); }
+    } else if (X.estado === 'PREPARADO') enviar(s, m.a, 'C', 'VOTO', 'SÍ');
+    else if (X.estado === 'ABORT') enviar(s, m.a, 'C', 'VOTO', 'NO');
+  } else if (m.tipo === 'DECISION') {
+    if (X.estado !== m.valor) {
+      X.estado = m.valor; X.log.push(m.valor);
+      ev.push(n + ' recibe ' + m.valor + (m.valor === 'COMMIT' ? ' y confirma su parte.' : ' y deshace su parte.'));
+    }
+    enviar(s, m.a, 'C', 'ACK');
+  }
+}
+
+function tpcStep(s) {
+  s.tick++;
+  const ev = [];
+  const entregados = s.vuelo;
+  s.vuelo = [];
+  for (const m of entregados) {
+    if (s[m.a].caido) { m.perdido = true; ev.push('Se pierde ' + m.tipo + (m.valor ? ' ' + m.valor : '') + ' para ' + NOMBRES[m.a] + ': está caído.'); continue; }
+    recibir(s, m, ev);
+  }
+  const C = s.C;
+  if (!C.caido) {
+    if (C.fase === 'INICIO') {
+      C.log.push('BEGIN'); C.fase = 'VOTACION'; C.hasta = s.tick + 4;
+      ev.push('Compras empieza la transacción y pide a todos que se preparen (fase 1).');
+      PARTES.forEach(p => enviar(s, 'C', p, 'PREPARE'));
+    } else if (C.fase === 'VOTACION' && s.tick >= C.hasta) {
+      decidir(s, 'ABORT', ev, 'timeout: faltan votos');
+    } else if (C.fase === 'DECIDIDO' && s.tick - C.ultimoEnvio >= 3) {
+      const faltan = PARTES.filter(p => !C.acks[p]);
+      faltan.forEach(p => enviar(s, 'C', p, 'DECISION', C.decision));
+      C.ultimoEnvio = s.tick;
+      if (faltan.length) ev.push('Compras reenvía ' + C.decision + ' a quienes no confirmaron.');
+    }
+  }
+  for (const p of PARTES) {
+    const X = s[p];
+    if (!X.caido && X.estado === 'PREPARADO' && s.tick - X.desde >= 4 && s.tick - X.ultimaConsulta >= 3) {
+      X.ultimaConsulta = s.tick; enviar(s, p, 'C', 'CONSULTA');
+      ev.push(NOMBRES[p] + ' lleva rato preparado sin noticias y le pregunta a Compras.');
+    }
+  }
+  if (s.S.estado === 'PREPARADO') s.bloqueo++;
+  tpcLogros(s);
+  return { entregados, ev };
+}
+
+function tpcCaer(s, n) {
+  const X = s[n]; X.caido = true;
+  if (n === 'C') { X.votos = {}; X.acks = {}; }
+  tpcLogros(s);
+  return NOMBRES[n] + ' se cae. ' + (n === 'C' ? 'Pierde lo que tenía en memoria (votos, ACK); su log en disco se conserva.' : 'Su log en disco se conserva.');
+}
+
+function tpcLevantar(s, n) {
+  const X = s[n]; X.caido = false;
+  const ev = [];
+  if (n === 'C') {
+    if (X.decision) {
+      X.fase = 'DECIDIDO'; X.acks = {}; X.ultimoEnvio = s.tick;
+      ev.push('Compras vuelve, lee en su log la decisión ' + X.decision + ' y la reenvía a todos.');
+      PARTES.forEach(p => enviar(s, 'C', p, 'DECISION', X.decision));
+    } else if (X.fase !== 'INICIO') {
+      ev.push('Compras vuelve y no encuentra ninguna decisión en su log.');
+      decidir(s, 'ABORT', ev, 'se recuperó sin decisión registrada');
+    } else ev.push('Compras vuelve antes de haber empezado.');
+  } else {
+    if (X.estado === 'PREPARADO') {
+      X.desde = s.tick; X.ultimaConsulta = s.tick;
+      ev.push(NOMBRES[n] + ' vuelve, ve en su log que estaba PREPARADO y pregunta a Compras qué se decidió.');
+      enviar(s, n, 'C', 'CONSULTA');
+    } else if (X.estado === 'INICIAL') {
+      X.estado = 'ABORT'; X.log.push('se recupera sin haber votado → abort local');
+      ev.push(NOMBRES[n] + ' vuelve sin haber votado: puede abortar por su cuenta.');
+    } else ev.push(NOMBRES[n] + ' vuelve con la decisión ' + X.estado + ' ya registrada.');
+  }
+  tpcLogros(s);
+  return ev;
+}
+
+function tpcLogros(s) {
+  const C = s.C, v = s.vistos;
+  if (C.fase === 'FIN' && C.decision === 'COMMIT') v.commit = true;
+  if (C.decision === 'ABORT' && PARTES.some(p => s[p].votaNo)) v.no = true;
+  if (C.caido && !C.decision && PARTES.every(p => s[p].estado === 'PREPARADO')) v.bloqueada = true;
+  if (C.caido && s.S.estado === 'COMMIT' && PARTES.some(p => s[p].estado === 'PREPARADO')) v.mitad = true;
+  if ((v.bloqueada || v.mitad) && !C.caido && C.decision && PARTES.every(p => s[p].estado === C.decision)) v.recuperado = true;
+}
+
+/* ---------- Schedules ---------- */
+const OPS = {
+  1: [{ t: 1, op: 'r', x: 'cant' }, { t: 1, op: 'w', x: 'cant' }, { t: 1, op: 'w', x: 'b7' }],
+  2: [{ t: 2, op: 'r', x: 'cant' }, { t: 2, op: 'w', x: 'cant' }, { t: 2, op: 'w', x: 'b8' }],
+};
+
+function ejecutar(seq) {
+  const st = { cant: 3, butacas: [], pc: { 1: 0, 2: 0 }, leido: {}, abortada: {}, hechas: [] };
+  for (const t of seq) {
+    if (st.pc[t] >= 3) continue;
+    const o = OPS[t][st.pc[t]];
+    st.pc[t]++;
+    if (o.op === 'r') {
+      st.leido[t] = st.cant;
+      st.hechas.push({ ...o, v: st.cant });
+      if (st.cant >= 4) { st.abortada[t] = true; st.pc[t] = 3; }
+    } else if (o.x === 'cant') { st.cant = st.leido[t] + 1; st.hechas.push({ ...o, v: st.cant }); }
+    else { st.butacas.push(o.x); st.hechas.push({ ...o }); }
+  }
+  return st;
+}
+
+function disponibles(st) { return [1, 2].filter(t => st.pc[t] < 3); }
+
+function precedencia(st) {
+  const ops = st.hechas.filter(o => !st.abortada[o.t]);
+  const aristas = [];
+  for (let i = 0; i < ops.length; i++)
+    for (let j = i + 1; j < ops.length; j++) {
+      const a = ops[i], b = ops[j];
+      if (a.t !== b.t && a.x === b.x && (a.op === 'w' || b.op === 'w'))
+        aristas.push({ de: a.t, a: b.t, por: a.op + a.t + '(' + a.x + ') antes de ' + b.op + b.t + '(' + b.x + ')' });
+    }
+  const t12 = aristas.some(e => e.de === 1), t21 = aristas.some(e => e.de === 2);
+  return { aristas, ciclo: t12 && t21, orden: t21 && !t12 ? [2, 1] : [1, 2] };
+}
+
+function todosLosOrdenes() {
+  const hojas = [];
+  (function dfs(seq) {
+    const st = ejecutar(seq);
+    const d = disponibles(st);
+    if (!d.length) { hojas.push({ seq, st, pr: precedencia(st) }); return; }
+    d.forEach(t => dfs(seq.concat(t)));
+  })([]);
+  return hojas;
+}
+
+/* ---------- Saga ---------- */
+const PASOS = {
+  reservar: { nombre: 'Reservar la butaca', comp: 'Liberar la butaca' },
+  cobrar: { nombre: 'Cobrar con tarjeta', comp: 'Reembolsar' },
+  emitir: { nombre: 'Emitir la entrada', comp: 'Anular la entrada' },
+  puntos: { nombre: 'Sumar puntos', comp: 'Descontar los puntos' },
+  mail: { nombre: 'Mandar el mail "¡Ya tenés tu entrada!"', comp: null },
+};
+const ORDEN_INICIAL = ['reservar', 'mail', 'cobrar', 'emitir', 'puntos'];
+
+function sagaEventos(orden, falla) {
+  const ev = [], hechos = [], problemas = [], avisos = [];
+  for (const k of orden) {
+    if (k === falla) { ev.push({ tipo: 'falla', k }); break; }
+    ev.push({ tipo: 'paso', k }); hechos.push(k);
+  }
+  if (falla && orden.includes(falla)) {
+    for (const k of hechos.slice().reverse()) {
+      ev.push({ tipo: 'comp', k, posible: !!PASOS[k].comp });
+      if (!PASOS[k].comp) problemas.push('El cliente recibió el mail de confirmación de una compra que se deshizo.');
+    }
+  }
+  const pos = k => orden.indexOf(k);
+  if (pos('cobrar') < pos('reservar')) avisos.push('Se cobra antes de tener la butaca: si no quedan butacas, hay que devolver la plata.');
+  if (pos('emitir') < pos('cobrar')) avisos.push('Se emite la entrada antes de cobrar: por un rato existe una entrada válida que nadie pagó.');
+  return { ev, problemas, avisos };
+}
+
+function sagaSegura(orden) {
+  return orden.every(f => sagaEventos(orden, f).problemas.length === 0);
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ===================== 2PC UI ===================== */
+const POS = { C: [95, 160], S: [505, 50], P: [505, 160], F: [505, 270] };
+let ts, tBusy = false, tTimer = null, tNarr = [];
+
+function tReset() {
+  ts = tpcInit(); tNarr = ['Listo para empezar. Antes de avanzar podés marcar que alguien vote NO.'];
+  tRender();
+}
+
+function badge(estado, extra) { return `<span class="badge b-${estado}">${estado}</span>${extra || ''}`; }
+
+function msgPos(m, t) {
+  const [x1, y1] = POS[m.de], [x2, y2] = POS[m.a];
+  const off = m.de === 'C' ? -9 : 9;
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len * off, ny = dx / len * off;
+  return [x1 + dx * t + nx, y1 + dy * t + ny];
+}
+
+function msgLabel(m) {
+  return { PREPARE: 'PREPARE', VOTO: m.valor, DECISION: m.valor, ACK: 'ACK', CONSULTA: '¿?' }[m.tipo];
+}
+
+function drawSvg(msgs, t) {
+  let h = '';
+  PARTES.forEach(p => { const [x1, y1] = POS.C, [x2, y2] = POS[p]; h += `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; });
+  Object.keys(POS).forEach(n => {
+    const [x, y] = POS[n], X = ts[n];
+    const st = n === 'C' ? (X.caido ? 'CAÍDO' : X.fase) : (X.caido ? 'CAÍDO' : X.estado);
+    h += `<g class="node ${X.caido ? 'caido' : ''}"><rect x="${x - 70}" y="${y - 26}" width="140" height="52" rx="10"/>
+      <text x="${x}" y="${y - 4}" text-anchor="middle">${NOMBRES[n]}</text>
+      <text class="st" x="${x}" y="${y + 15}" text-anchor="middle">${st}</text></g>`;
+  });
+  msgs.forEach((m, i) => {
+    const [x, y] = msgPos(m, t);
+    const lost = m.perdido && t > .95;
+    h += `<g class="msg ${m.de === 'C' ? '' : 'r'} ${lost ? 'lost' : ''}"><circle cx="${x}" cy="${y}" r="7"/>
+      <text x="${x}" y="${y - 11}" text-anchor="middle">${lost ? '✕ ' : ''}${msgLabel(m)}</text></g>`;
+  });
+  $('tSvg').innerHTML = h;
+}
+
+function tRender() {
+  drawSvg(ts.vuelo, .4);
+  $('tTick').textContent = 'Paso ' + ts.tick;
+  const S = ts.S, C = ts.C;
+  const but = { INICIAL: 'libre', PREPARADO: 'reservada: Sala tiene el lock y espera la decisión', COMMIT: 'vendida ✔', ABORT: 'libre (se deshizo la reserva)' }[S.estado];
+  $('tButaca').innerHTML = `Butaca 12: <strong>${but}</strong>` +
+    (ts.bloqueo ? `<div class="small">Pasos con la butaca reservada sin poder venderse: <strong>${ts.bloqueo}</strong></div>` : '');
+  $('tCards').innerHTML = ['C', ...PARTES].map(n => {
+    const X = ts[n];
+    let extra = '';
+    if (n !== 'C' && X.estado === 'PREPARADO' && C.caido) extra = ' <span class="badge b-bloq">BLOQUEADO</span>';
+    const est = n === 'C' ? badge(X.fase) + (X.decision ? ' ' + badge(X.decision) : '') : badge(X.estado, extra);
+    const voto = n === 'C' ? '' : `<label><input type="checkbox" ${X.votaNo ? 'checked' : ''} ${X.estado !== 'INICIAL' ? 'disabled' : ''} onchange="ts.${n}.votaNo=this.checked">Va a votar NO</label>`;
+    return `<div class="card ${X.caido ? 'down' : ''}">
+      <h3>${NOMBRES[n]}</h3>${X.caido ? '<span class="badge b-ABORT">CAÍDO</span> ' : ''}${est}
+      <div class="logbox">${X.log.length ? X.log.map(l => '· ' + l).join('<br>') : '<span class="small">log vacío</span>'}</div>
+      ${voto}
+      <div class="row" style="margin-top:8px"><button class="danger ${X.caido ? 'on' : ''}" onclick="tToggle('${n}')">${X.caido ? 'Levantar' : 'Tirar'}</button></div>
+    </div>`;
+  }).join('');
+  $('tNarr').innerHTML = tNarr.slice().reverse().map(t => `<div>${t}</div>`).join('');
+  const L = [
+    ['commit', 'Hacé que la compra se confirme en todos lados.'],
+    ['no', 'Hacé que se aborte porque alguien vota NO.'],
+    ['bloqueada', 'Dejá a todos PREPARADOS con Compras caído: la butaca queda trabada.'],
+    ['mitad', 'Hacé que Sala confirme mientras los demás quedan preparados y Compras se cae.'],
+    ['recuperado', 'Desde una de las dos situaciones anteriores, levantá a Compras y llevá a todos al mismo final.'],
+  ];
+  $('tLogros').innerHTML = L.map(([k, t]) => `<div class="${ts.vistos[k] ? 'done' : ''}">${ts.vistos[k] ? '✔' : '○'} ${t}</div>`).join('');
+}
+
+async function tStep() {
+  if (tBusy) return;
+  tBusy = true;
+  const { entregados, ev } = tpcStep(ts);
+  const t0 = performance.now(), dur = 650;
+  await new Promise(res => {
+    (function frame(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      drawSvg(entregados, .4 + .6 * t);
+      t < 1 ? requestAnimationFrame(frame) : res();
+    })(t0);
+  });
+  if (entregados.some(m => m.perdido)) { drawSvg(entregados, 1); await sleep(350); }
+  tNarr.push(...ev.map(e => `<span class="small">Paso ${ts.tick} ·</span> ${e}`));
+  tRender();
+  tBusy = false;
+}
+
+function tToggle(n) {
+  if (ts[n].caido) tNarr.push(...tpcLevantar(ts, n).map(e => `<span class="small">Paso ${ts.tick} ·</span> ${e}`));
+  else tNarr.push(`<span class="small">Paso ${ts.tick} ·</span> ` + tpcCaer(ts, n));
+  tRender();
+}
+
+$('tStep').onclick = tStep;
+$('tReset').onclick = () => { stopPlay(); tReset(); };
+function stopPlay() { clearInterval(tTimer); tTimer = null; $('tPlay').textContent = 'Reproducir'; }
+$('tPlay').onclick = () => {
+  if (tTimer) return stopPlay();
+  $('tPlay').textContent = 'Pausa';
+  tTimer = setInterval(() => { if (ts.C.fase === 'FIN') stopPlay(); else tStep(); }, 1300);
+};
+
+/* ===================== Schedules UI ===================== */
+let sSeq = [];
+function opTxt(o) { return o.op + o.t + '(' + o.x + ')'; }
+
+function sRender() {
+  const st = ejecutar(sSeq), pr = precedencia(st);
+  [1, 2].forEach(t => {
+    const nHechas = st.hechas.filter(h => h.t === t).length;
+    $('sT' + t).innerHTML = OPS[t].map((o, k) => {
+      const hecho = k < nHechas;
+      const prox = k === st.pc[t];
+      const txt = { r: 'leer cantidad (y verificar < 4)', w: o.x === 'cant' ? 'escribir cantidad + 1' : 'quedarse con la ' + (o.x === 'b7' ? 'butaca 7' : 'butaca 8') }[o.op];
+      return `<div style="margin:4px 0"><button class="${prox ? (t === 1 ? 'pa' : 'pb') : ''}" ${prox ? '' : 'disabled'} onclick="sAdd(${t})" style="width:100%;text-align:left">
+        <code>${opTxt(o)}</code> · ${txt}${hecho ? ' ✔' : ''}</button></div>`;
+    }).join('') + (st.abortada[t] ? `<div class="result bad" style="margin-top:6px">T${t} leyó ${st.leido[t]}: Ana ya llegó al límite, la compra se aborta.</div>` : '');
+  });
+  $('sSeq').innerHTML = st.hechas.length
+    ? st.hechas.map(o => `<span class="chip ${o.t === 1 ? 'a' : 'b'}">${opTxt(o)}${o.v !== undefined ? ' = ' + o.v : ''}</span>`).join('')
+    : '<span class="small">Elegí la próxima operación de T1 o de T2.</span>';
+  const fin = !disponibles(st).length;
+  const entradas = 3 + st.butacas.length;
+  $('sState').innerHTML = `<div class="row"><span>Contador: <strong>${st.cant}</strong></span><span>Butacas compradas: <strong>${st.butacas.map(b => b.slice(1)).join(', ') || '—'}</strong></span><span>Entradas reales de Ana: <strong>${entradas}</strong></span></div>` +
+    (fin ? (entradas > 4
+      ? `<div class="result bad">¡Lo lograste! Ana tiene <strong>${entradas}</strong> entradas, pero el contador dice ${st.cant}. Las dos compras leyeron 3 antes de que la otra escribiera: se perdió una actualización.</div>`
+      : `<div class="result ok">Ana tiene ${entradas} entradas: se respetó el límite.</div>`) : '');
+  sGraph(pr, fin);
+  $('sUndo').disabled = !sSeq.length;
+}
+
+function sGraph(pr, fin) {
+  const N = { 1: [75, 100], 2: [225, 100] };
+  const e12 = pr.aristas.filter(e => e.de === 1), e21 = pr.aristas.filter(e => e.de === 2);
+  let h = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>`;
+  if (e12.length) h += `<path d="M 105 85 Q 150 40 195 85" fill="none" stroke="var(--a)" stroke-width="3" marker-end="url(#ar)" style="color:var(--a)"/>`;
+  if (e21.length) h += `<path d="M 195 115 Q 150 160 105 115" fill="none" stroke="var(--b)" stroke-width="3" marker-end="url(#ar)" style="color:var(--b)"/>`;
+  [1, 2].forEach(t => {
+    const [x, y] = N[t];
+    h += `<circle cx="${x}" cy="${y}" r="30" fill="${t === 1 ? 'var(--a)' : 'var(--b)'}"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#fff" font-weight="700" font-size="18">T${t}</text>`;
+  });
+  $('sGraph').innerHTML = h;
+  const lista = pr.aristas.map(e => `<li><strong>T${e.de} → T${e.a}</strong>: ${e.por}</li>`).join('');
+  $('sVerdict').innerHTML = (lista ? `<ul class="small" style="padding-left:18px">${lista}</ul>` : '<p class="small">Todavía no hay operaciones en conflicto.</p>') +
+    (pr.ciclo
+      ? '<div class="result bad"><strong>Hay un ciclo: no es serializable.</strong> No existe ningún orden en serie (T1 y después T2, o al revés) que dé lo mismo.</div>'
+      : (fin ? `<div class="result ok"><strong>No hay ciclo: es serializable.</strong> Equivale a ejecutar T${pr.orden[0]} completa y después T${pr.orden[1]}.</div>` : ''));
+}
+
+function sAdd(t) { sSeq.push(t); sRender(); }
+$('sUndo').onclick = () => { sSeq.pop(); sRender(); };
+$('sReset').onclick = () => { sSeq = []; sRender(); $('sAllOut').classList.add('hidden'); };
+$('sAll').onclick = () => {
+  const h = todosLosOrdenes();
+  const g = {};
+  h.forEach(x => {
+    const k = (x.pr.ciclo ? 'No serializable' : 'Serializable') + ' · Ana termina con ' + (3 + x.st.butacas.length);
+    (g[k] = g[k] || { n: 0, ej: x.seq, malo: x.pr.ciclo });
+    g[k].n++;
+  });
+  window._sGrupos = Object.values(g);
+  $('sAllOut').classList.remove('hidden');
+  $('sAllOut').innerHTML = `<h3>Todos los órdenes posibles: ${h.length}</h3>
+    <table><tr><th>Resultado</th><th>Órdenes</th><th></th></tr>
+    ${Object.entries(g).map(([k, v], i) => `<tr><td style="color:${v.malo ? 'var(--bad)' : 'var(--ok)'}">${k}</td><td>${v.n}</td><td><button onclick="sVer(${i})">Ver uno</button></td></tr>`).join('')}</table>
+    <p class="small" style="margin-top:8px">Fijate: todos los órdenes en los que Ana supera el límite son justamente los que tienen un ciclo en el grafo. Un control de concurrencia que solo permita órdenes serializables (por ejemplo, two-phase locking) los evita.</p>`;
+};
+function sVer(i) { sSeq = window._sGrupos[i].ej.slice(); sRender(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+/* ===================== Saga UI ===================== */
+let gOrden = ORDEN_INICIAL.slice(), gFalla = null, gBusy = false;
+
+function gRender(estados) {
+  estados = estados || {};
+  $('gSteps').innerHTML = gOrden.map((k, i) => {
+    const P = PASOS[k];
+    return `<div class="step ${estados[k] || ''}" id="step-${k}">
+      <div class="ctl"><button ${i === 0 || gBusy ? 'disabled' : ''} onclick="gMover(${i},-1)" aria-label="Subir">↑</button><button ${i === gOrden.length - 1 || gBusy ? 'disabled' : ''} onclick="gMover(${i},1)" aria-label="Bajar">↓</button></div>
+      <div><div class="nm">${i + 1}. ${P.nombre}</div><div class="cp">${P.comp ? 'Compensación: ' + P.comp : '⚠ No se puede compensar'}</div></div>
+      <button class="danger ${gFalla === k ? 'on' : ''}" ${gBusy ? 'disabled' : ''} onclick="gSetFalla('${k}')">${gFalla === k ? 'Falla acá' : 'Hacer fallar'}</button>
+    </div>`;
+  }).join('');
+  $('gRun').disabled = $('gAll').disabled = $('gReset').disabled = gBusy;
+}
+function gMover(i, d) { const o = gOrden; [o[i], o[i + d]] = [o[i + d], o[i]]; $('gOut').innerHTML = ''; gRender(); }
+function gSetFalla(k) { gFalla = gFalla === k ? null : k; gRender(); }
+
+const OTRO = {
+  paso: { reservar: 'Butaca 12: reservada (para otro cliente)', cobrar: null, emitir: 'Butaca 12: vendida', puntos: null, mail: null },
+  comp: { reservar: 'Butaca 12: libre otra vez', emitir: 'Butaca 12: reservada (entrada anulada)' },
+};
+
+async function gRun() {
+  if (gBusy) return;
+  gBusy = true;
+  const { ev, problemas, avisos } = sagaEventos(gOrden, gFalla);
+  const est = {}, log = [];
+  $('gOtro').textContent = 'Butaca 12: libre'; $('gOut').innerHTML = '';
+  gRender(est);
+  for (const e of ev) {
+    const P = PASOS[e.k];
+    est[e.k] = 'run'; gRender(est); await sleep(450);
+    if (e.tipo === 'paso') { est[e.k] = 'done'; log.push('✔ ' + P.nombre); if (OTRO.paso[e.k]) $('gOtro').textContent = OTRO.paso[e.k]; }
+    if (e.tipo === 'falla') { est[e.k] = 'fail'; log.push('✕ Falla: ' + P.nombre + '. Empiezan las compensaciones.'); }
+    if (e.tipo === 'comp') {
+      est[e.k] = e.posible ? 'comp' : 'noncomp';
+      log.push(e.posible ? '↩ ' + P.comp : '⚠ No se puede deshacer: ' + P.nombre);
+      if (OTRO.comp[e.k]) $('gOtro').textContent = OTRO.comp[e.k];
+    }
+    $('gLog').innerHTML = log.slice().reverse().map(l => `<div>${l}</div>`).join('');
+    gRender(est); await sleep(350);
+  }
+  gBusy = false; gRender(est);
+  let html = '';
+  if (!gFalla) html += '<div class="result ok">No falló nada: la saga terminó y la compra quedó confirmada. Probá marcar un paso que falle.</div>';
+  else if (problemas.length) html += `<div class="result bad"><strong>Quedó algo sin poder deshacer.</strong> ${problemas.join(' ')}</div>`;
+  else html += '<div class="result ok">Se compensó todo lo que se había hecho. El sistema volvió a un estado consistente (aunque otros vieron estados intermedios).</div>';
+  avisos.forEach(a => html += `<div class="result warn">${a}</div>`);
+  $('gOut').innerHTML = `<div class="panel" style="margin-top:16px">${html}</div>`;
+}
+
+function gAll() {
+  const filas = gOrden.map(f => {
+    const r = sagaEventos(gOrden, f);
+    return `<tr><td>${PASOS[f].nombre}</td><td style="color:${r.problemas.length ? 'var(--bad)' : 'var(--ok)'}">${r.problemas.length ? r.problemas[0] : 'Se compensa todo'}</td></tr>`;
+  }).join('');
+  const segura = sagaSegura(gOrden);
+  $('gOut').innerHTML = `<div class="panel" style="margin-top:16px"><h3>Si falla cada paso, con este orden</h3>
+    <table><tr><th>Paso que falla</th><th>Resultado</th></tr>${filas}</table>
+    <div class="result ${segura ? 'ok' : 'bad'}">${segura
+      ? '<strong>¡Lo lograste!</strong> Con este orden, cualquier falla se puede compensar: el paso que no se puede deshacer quedó al final, cuando ya no puede fallar nada después.'
+      : 'Con este orden hay fallas que dejan algo sin deshacer. ¿Dónde conviene poner el paso que no se puede compensar?'}</div>
+    ${sagaEventos(gOrden, null).avisos.map(a => `<div class="result warn">${a}</div>`).join('')}</div>`;
+}
+
+$('gRun').onclick = gRun;
+$('gAll').onclick = gAll;
+$('gReset').onclick = () => { gOrden = ORDEN_INICIAL.slice(); gFalla = null; $('gOut').innerHTML = ''; gRender(); };
+
+/* ===================== Modos y "Para pensar" ===================== */
+const PENSAR = {
+  tpc: [
+    'Cuando un participante vota SÍ, ¿por qué ya no puede abortar por su cuenta, aunque pase mucho tiempo?',
+    '¿Por qué Compras escribe la decisión en su log <em>antes</em> de avisar? ¿Qué pasaría si se cayera justo después de avisar a Sala pero sin haberla escrito?',
+    'Mirá el contador de pasos con la butaca bloqueada. Si Compras tarda 20 minutos en volver durante el pico de la venta, ¿cuánto le cuesta a Entrada Crítica?',
+  ],
+  sched: [
+    '¿Qué tienen en común todos los órdenes en los que Ana termina con 5 entradas?',
+    'Si cada compra tomara un lock compartido para leer y uno exclusivo para escribir (two-phase locking), ¿podría ocurrir el orden r1 r2 w1 w2? ¿Qué pasaría en su lugar?',
+    'Las escrituras sobre b7 y b8 nunca generan aristas. ¿Por qué?',
+  ],
+  saga: [
+    '¿Qué se gana con una saga frente a 2PC? ¿Qué se pierde? Mirá el panel "Lo que ve otro usuario".',
+    'Reembolsar es una compensación, pero ¿deja todo exactamente como estaba? Pensá en el resumen de la tarjeta del cliente.',
+    '¿Qué pasa si la compensación misma falla? ¿Cuántas veces la reintentarías?',
+  ],
+};
+function setMode(m) {
+  document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('sel', b.dataset.mode === m));
+  ['tpc', 'sched', 'saga'].forEach(x => $('mode-' + x).classList.toggle('hidden', x !== m));
+  $('think').innerHTML = '<ul>' + PENSAR[m].map(t => `<li>${t}</li>`).join('') + '</ul>';
+}
+$('modeTabs').addEventListener('click', e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); });
+
+tReset(); sRender(); gRender(); setMode('tpc');
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>2. Fork-Join - Concurrentes - FIUBA</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/ocultar-practica.css">
+
+
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Concurrentes - FIUBA</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="2-fork-join-generar-40000-entradas"><a class="header" href="#2-fork-join-generar-40000-entradas">2. Fork-Join: generar 40.000 entradas</a></h1>
+<blockquote>
+<p><strong>Qué pasa en Entrada Crítica:</strong> terminó la venta. Ahora hay que generar el PDF con QR de cada entrada, calcular la recaudación por sector y buscar posibles revendedores. Todo eso es mucho cómputo, pero con datos que ya no cambian.</p>
+</blockquote>
+<blockquote>
+<p>🖱️ <strong>Experiencia interactiva: <a href="../interactivos/02-fork-join.html">Repartí el estadio</a>.</strong> Asigná sectores a núcleos, ajustá qué tan chico partir el trabajo, mirá el work stealing en acción y chocá con la ley de Amdahl.</p>
+<ul>
+<li><strong>2.1:</strong> pestaña «Amdahl».</li>
+<li><strong>2.3:</strong> pestaña «¿Qué tan chico partir?».</li>
+<li><strong>Puzzle:</strong> pestañas «Asignar sectores a núcleos» y «Work stealing».</li>
+</ul>
+</blockquote>
+<h2 id="ejercicios"><a class="header" href="#ejercicios">Ejercicios</a></h2>
+<p><strong>2.1 📝 ¿Vale la pena comprar más núcleos?</strong> Generar cada PDF lleva 50 ms de CPU. Al final hay que armar un único archivo comprimido con todas las entradas, paso que es secuencial y tarda 100 s.</p>
+<p>a. ¿Cuánto tarda todo el proceso con 1 núcleo?</p>
+<p>b. ¿Cuánto tarda con 8 núcleos? ¿Y con 32? ¿Y con infinitos núcleos? Calculá el speedup en cada caso.</p>
+<p>c. Una máquina de 32 núcleos cuesta 4 veces lo que una de 8. ¿Conviene? ¿Qué parte del proceso convendría mejorar primero?</p>
+<p><strong>2.2 📝 ¿Se puede partir?</strong> Para cada tarea, decidí si se puede resolver con fork-join. Si se puede, indicá <strong>cómo partirías</strong> el trabajo y <strong>cómo se combinan</strong> los resultados. Si no se puede, explicá qué lo impide.</p>
+<p>a. Recaudación total por sector.</p>
+<p>b. Generar los PDF de las entradas.</p>
+<p>c. Detectar compradores que superaron el límite de 4 entradas sumando compras en varios sectores. (Ojo: ¿partir por sector sirve?)</p>
+<p>d. Asignar butacas contiguas a grupos de amigos, en orden de llegada.</p>
+<p>e. Un mapa de calor del estadio que muestra qué zonas se vendieron más rápido, suavizado con un <em>blur</em>: el valor de cada butaca es el promedio con sus vecinas.</p>
+<p><strong>2.3 📝 El árbol de tareas.</strong> La recaudación se calcula partiendo recursivamente el listado de ventas en mitades hasta tener 16 bloques. Procesar un bloque (hoja) lleva 1 s y combinar dos resultados lleva 0,1 s.</p>
+<p>a. Dibujá el árbol de tareas.</p>
+<p>b. Calculá el <strong>trabajo</strong> (tiempo total si hay un solo procesador) y el <strong>span</strong> (camino más largo de la raíz a una hoja).</p>
+<p>c. ¿Cuál es el speedup máximo posible, aunque haya infinitos procesadores?</p>
+<p>d. Si se cortara la recursión en 4 bloques en vez de 16, ¿qué cambia? ¿Y en 1.000.000 de bloques, si cada <code>fork</code> tiene un costo fijo?</p>
+<h2 id="-puzzle-repartir-el-estadio"><a class="header" href="#-puzzle-repartir-el-estadio">🧩 Puzzle: repartir el estadio</a></h2>
+<p>Hay 4 workers y hay que generar las entradas de los 4 sectores (Campo 20.000, Platea A 8.000, Platea B 8.000, Palco 4.000).</p>
+<ol>
+<li>Asigná un sector a cada worker y dibujá el diagrama de Gantt. ¿Cuánto tiempo quedan ociosos los workers?</li>
+<li>Repartí de nuevo, ahora pudiendo dividir sectores en bloques de 2.000 butacas. ¿Mejora?</li>
+<li><strong>Work stealing en el aula:</strong> cada estudiante es un worker con un mazo de cartas-tarea. Cuando se queda sin cartas, puede robarle la mitad del mazo a otro. Comparar el tiempo total con un reparto fijo.</li>
+</ol>
+<p>💬 ¿Por qué generar las entradas en paralelo no tiene el problema de la butaca vendida dos veces de la clase 1? ¿Qué condición tienen que cumplir las tareas para que fork-join sea correcto sin agregar nada? En la clase 3 vamos a ver qué hacer cuando esa condición no se cumple.</p>
+<h2 id="-ejercicio-de-programación-el-reporte-de-ventas"><a class="header" href="#-ejercicio-de-programación-el-reporte-de-ventas">💻 Ejercicio de programación: el reporte de ventas</a></h2>
+<p>Después de la venta hay que procesar el registro completo de ventas.</p>
+<p><strong>Qué hay que hacer</strong></p>
+<ol>
+<li>Escribí un generador que produzca un archivo JSONL de <strong>al menos 4 GB</strong> con ventas ficticias: comprador, sector, butaca, monto y hora.</li>
+<li>Con <code>rayon</code>, calculá en un solo recorrido:
+<ul>
+<li>la recaudación por sector;</li>
+<li>los 10 compradores que más gastaron;</li>
+<li>los compradores que superaron el límite de 4 entradas.</li>
+</ul>
+</li>
+<li>Ejecutalo con 1, 2, 4 y 8 threads (configurando el pool de <code>rayon</code>) y medí el tiempo total, el tiempo de lectura y el uso de memoria.</li>
+</ol>
+<p><strong>Qué tenés que poder explicar</strong></p>
+<ul>
+<li>Cómo partiste el trabajo y cómo combinás los resultados parciales, y por qué el resultado no depende del orden en que terminan las tareas.</li>
+<li>Por qué el speedup no es lineal: qué parte del proceso es secuencial y qué dice la ley de Amdahl con tus números.</li>
+<li>Qué cambio en tu código introduciría una race condition o arruinaría el rendimiento.</li>
+</ul>
+<p><strong>Pistas:</strong> <code>rayon</code> (<code>par_bridge</code>, <code>fold</code> y <code>reduce</code>), <code>serde_json</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../practica/01-introduccion.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../practica/03-locks.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../practica/01-introduccion.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../practica/03-locks.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>
